@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"github.com/xuri/excelize/v2"
 	"log"
+	"strings"
 )
 
 type CellData struct {
@@ -52,6 +53,25 @@ func (cell CellData) SetData(value interface{}, params *model.StyleParams) error
 		return err
 	}
 	return nil
+}
+
+// ExtractNestedField рекурсивно извлекает вложенные поля по указанному пути
+func ExtractNestedField(data map[string]interface{}, path string) (interface{}, bool) {
+	keys := strings.Split(path, ".")
+	var current interface{} = data
+
+	for _, key := range keys {
+		if m, ok := current.(map[string]interface{}); ok {
+			if value, exists := m[key]; exists {
+				current = value
+			} else {
+				return nil, false
+			}
+		} else {
+			return nil, false
+		}
+	}
+	return current, true
 }
 
 func (cell CellData) generateStyle(field *model.StyleParams) int {

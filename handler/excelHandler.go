@@ -84,23 +84,6 @@ func GenerateExcel(c *gin.Context) {
 	c.Data(http.StatusOK, "application/octet-stream", data)
 }
 
-// Универсальная функция для валидации по нескольким типам
-//func tryParse(data interface{}, models ...interface{}) (interface{}, bool) {
-//	for _, m := range models {
-//		return isValidTable(data, &m)
-//	}
-//	return nil, false
-//}
-
-// Универсальная функция для валидации данных
-//
-//	func tryParse(data interface{}, modelTypes ...reflect.Type) (interface{}, bool) {
-//		for _, modelType := range modelTypes {
-//			newModel := reflect.New(modelType).Interface() // Создаём новый экземпляр
-//			return isValidTable(data, newModel)
-//		}
-//		return nil, false
-//	}
 func tryParse(data map[string]interface{}, modelTypes ...reflect.Type) (model.BaseFields, bool) {
 	//for _, modelType := range modelTypes {
 	//	newModel := reflect.New(modelType).Interface() // Создаём новый экземпляр
