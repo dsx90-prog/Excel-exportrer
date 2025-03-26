@@ -35,7 +35,7 @@ func (t ApiTable) Fields() interface{} {
 
 type Cell struct {
 	Value       string       `json:"value"`
-	Style       *StyleParams `json:"valueStyle,omitempty"`
+	ValueStyle  *StyleParams `json:"valueStyle,omitempty"`
 	MergeColumn *int         `json:"mergeColumn,omitempty"`
 }
 
@@ -44,10 +44,10 @@ func (t Cell) Fields() interface{} {
 }
 
 type FieldTable struct {
-	Title       *string      `json:"title"`
-	TitleParams *StyleParams `json:"titleParams,omitempty"`
-	Value       *string      `json:"value,omitempty"`
-	ValueParams *StyleParams `json:"valueParams,omitempty"`
+	Title      *string      `json:"title"`
+	TitleStyle *StyleParams `json:"titleStyle,omitempty"`
+	Value      *string      `json:"value,omitempty"`
+	ValueStyle *StyleParams `json:"valueStyle,omitempty"`
 }
 
 type StyleParams struct {

@@ -10,15 +10,15 @@
 #        "value": "Описание",
 #        "valueStyle": {
 #            "fontColor": "hhhhhh",
-#            "bgColor": "000000",
-#            "border": "000000"
+#            "bgColor": "000000"
+#
 #        },
 #        "mergeColumn": 2
 #    },
 #    "A5": {
 #        "method": "POST",
 #        "apiUrl": "http://localhost/admin/products/list",
-#        "authToken": "eyJ0eXAiOiJKV1...",
+#        "authToken": "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJhcGkucHJvZGF2YXkubG9jYWxob3N0IiwiaWF0IjoiMTc0MjU2MDgyMCIsIm5iZiI6IjE3NDI1NjA4MjAiLCJkYXRhIjp7ImlkIjoxLCJmdWxsTmFtZSI6Ilx1MDQxMFx1MDQzNFx1MDQzY1x1MDQzOFx1MDQzZFx1MDQzOFx1MDQ0MVx1MDQ0Mlx1MDQ0MFx1MDQzMFx1MDQ0Mlx1MDQzZVx1MDQ0MCA0MzIiLCJwaG9uZSI6IjAwMDAwMDAwMDAiLCJlbWFpbCI6ImFkbWluQHByb2RhdmF5Lm1hcmtldCIsImlzQWN0aXZlIjp0cnVlLCJjcmVhdGVkQXQiOiIyMDIzLTAyLTE2IDE5OjMyOjQzKzAzIiwicmVmZXJlciI6bnVsbCwidXRtIjpudWxsLCJyZWNvdmVyeUF0dGVtcHRzIjowLCJzaWduSW5BdHRlbXB0cyI6MCwiYmxvY2tlZFVudGlsIjpudWxsLCJpc0Jsb2NrZWQiOmZhbHNlLCJtYW5hZ2VtZW50RGlyZWN0aW9uSWQiOm51bGwsImF1dGhUeXBlIjoicGFzc3dvcmQifX0.Cl6ZP0kGft5zrAa3f30n1zD-VQpSKkJUe91CkkgO44w",
 #        "fieldMap": {
 #            "title": {
 #                "title": "Заголовок",
@@ -68,7 +68,7 @@ Cookie: _csrf=X0dfNfdJ7BOzDnvJXBZj-TxlAx4-UdlW
 Content-Type: application/json
 
 {
-  "table" : {
+  "table": {
     "A1": {
       "value": "Таблица"
     },
@@ -76,15 +76,14 @@ Content-Type: application/json
       "value": "Описание",
       "valueStyle": {
         "fontColor": "hhhhhh",
-        "bgColor": "000000",
-        "border": "000000"
+        "bgColor": "000000"
       },
       "mergeColumn": 2
     },
     "A5": {
       "method": "POST",
       "apiUrl": "http://localhost/admin/products/list",
-      "authToken": "eyJ0eXAiOiJKV1...",
+      "authToken": "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJhcGkucHJvZGF2YXkubG9jYWxob3N0IiwiaWF0IjoiMTc0MjU2MDgyMCIsIm5iZiI6IjE3NDI1NjA4MjAiLCJkYXRhIjp7ImlkIjoxLCJmdWxsTmFtZSI6Ilx1MDQxMFx1MDQzNFx1MDQzY1x1MDQzOFx1MDQzZFx1MDQzOFx1MDQ0MVx1MDQ0Mlx1MDQ0MFx1MDQzMFx1MDQ0Mlx1MDQzZVx1MDQ0MCA0MzIiLCJwaG9uZSI6IjAwMDAwMDAwMDAiLCJlbWFpbCI6ImFkbWluQHByb2RhdmF5Lm1hcmtldCIsImlzQWN0aXZlIjp0cnVlLCJjcmVhdGVkQXQiOiIyMDIzLTAyLTE2IDE5OjMyOjQzKzAzIiwicmVmZXJlciI6bnVsbCwidXRtIjpudWxsLCJyZWNvdmVyeUF0dGVtcHRzIjowLCJzaWduSW5BdHRlbXB0cyI6MCwiYmxvY2tlZFVudGlsIjpudWxsLCJpc0Jsb2NrZWQiOmZhbHNlLCJtYW5hZ2VtZW50RGlyZWN0aW9uSWQiOm51bGwsImF1dGhUeXBlIjoicGFzc3dvcmQifX0.Cl6ZP0kGft5zrAa3f30n1zD-VQpSKkJUe91CkkgO44w",
       "fieldMap": {
         "title": {
           "title": "Заголовок",

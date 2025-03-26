@@ -21,7 +21,7 @@ func (sheet excelSheet) rangeTable(startCell string, table model.ApiTable) {
 		columnKeys = append(columnKeys, key)
 		colIndex++
 
-		err := GetCell(sheet, cell).SetData(*field.Title, field.TitleParams)
+		err := GetCell(sheet, cell).SetData(*field.Title, field.TitleStyle)
 		if err != nil {
 			continue
 		}
@@ -73,7 +73,7 @@ func (sheet excelSheet) rangeColumn(table model.ApiTable, columnKeys []string, r
 		}
 		err := GetCell(sheet, cell).SetData(
 			value,
-			table.FieldMap[key].ValueParams,
+			table.FieldMap[key].ValueStyle,
 		)
 		if err != nil {
 			continue

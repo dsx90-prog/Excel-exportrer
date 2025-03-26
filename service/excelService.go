@@ -41,7 +41,7 @@ func (e excelService) rangeRequest(request model.Data, sheet excelSheet) {
 			sheet.rangeTable(cellIdx, *v)
 		case *model.Cell:
 			cell := GetCell(sheet, cellIdx)
-			err := cell.SetData(v.Value, v.Style)
+			err := cell.SetData(v.Value, v.ValueStyle)
 			if err != nil {
 				continue
 			}
