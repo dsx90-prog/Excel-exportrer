@@ -1,10 +1,12 @@
 package service
 
 import (
+	"encoding/json"
 	"excelExporter/model"
 	"excelExporter/service/api"
 	"fmt"
 	"github.com/xuri/excelize/v2"
+	"reflect"
 	"time"
 )
 
@@ -55,14 +57,9 @@ type excelSheet struct {
 	name string
 }
 
-func getApiData(apiUrl string, authToken string) ([]map[string]interface{}, error) {
-	r := api.NewRequest(apiUrl, authToken, &api.StructMap{})
-	data, err := r.FetchDataWithPagination()
-	if err != nil {
-		return nil, err
-	}
-
-	return data, nil
+func writeDataFromApi(apiUrl, authToken string, method *string, call func(data []map[string]interface{}), apiResponse api.APIResponse) error {
+	r := api.NewRequest(apiUrl, authToken, method, &api.RequestStructMap{})
+	return r.FetchDataWithPagination(call, apiResponse)
 }
 
 func (e excelService) createFile() ([]byte, string, error) {
@@ -76,4 +73,41 @@ func (e excelService) createFile() ([]byte, string, error) {
 	}
 
 	return buf.Bytes(), fileName, nil
+}
+
+// Функция для изменения тегов
+func updateStructTags(obj interface{}, newTags map[string]string) interface{} {
+	typ := reflect.TypeOf(obj)
+	if typ.Kind() != reflect.Struct {
+		panic("ожидается структура")
+	}
+
+	// Создаём новую структуру с обновлёнными тегами
+	fields := make([]reflect.StructField, typ.NumField())
+
+	for i := 0; i < typ.NumField(); i++ {
+		field := typ.Field(i)
+
+		// Проверяем, есть ли новый тег для поля
+		if newTag, ok := newTags[field.Name]; ok {
+			field.Tag = reflect.StructTag(newTag)
+		}
+
+		fields[i] = field
+	}
+
+	// Создаём новый тип структуры
+	newType := reflect.StructOf(fields)
+
+	// Создаём новый экземпляр структуры
+	return reflect.New(newType).Interface()
+}
+
+// Копирование данных из одной структуры в другую
+func copyData(from, to interface{}) error {
+	data, err := json.Marshal(from)
+	if err != nil {
+		return err
+	}
+	return json.Unmarshal(data, to)
 }

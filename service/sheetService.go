@@ -2,17 +2,14 @@ package service
 
 import (
 	"excelExporter/model"
+	"excelExporter/service/api"
 	"fmt"
+	"log"
 	"strconv"
 	"unicode"
 )
 
 func (sheet excelSheet) rangeTable(startCell string, table model.ApiTable) {
-	data, err := getApiData(table.APIUrl, table.AuthToken)
-	if err != nil {
-		return
-	}
-
 	colSymbol, rowIndex, _ := splitLettersAndNumbers(startCell)
 	colIndex := charToNumber([]rune(colSymbol)[0])
 
@@ -24,15 +21,46 @@ func (sheet excelSheet) rangeTable(startCell string, table model.ApiTable) {
 		columnKeys = append(columnKeys, key)
 		colIndex++
 
-		err = GetCell(sheet, cell).SetData(*field.Title, field.TitleParams)
+		err := GetCell(sheet, cell).SetData(*field.Title, field.TitleParams)
 		if err != nil {
 			continue
 		}
 	}
 	rowIndex++
+
 	// Заполнение данными
-	for idx, row := range data {
-		sheet.rangeColumn(table, columnKeys, row, idx+rowIndex)
+	recordDataFunc := func(data []map[string]interface{}) {
+		for idx, row := range data {
+			sheet.rangeColumn(table, columnKeys, row, idx+rowIndex)
+		}
+		rowIndex += len(data) - 1
+	}
+
+	// Записать занные из API
+	if table.APIUrl != "" {
+		var apiResponse = api.APIResponse{}
+
+		responseDataMap := table.ResponseDataMap
+		// Новые теги для структуры
+		newTags := map[string]string{
+			"Page":       fmt.Sprintf(`json:"%s"`, responseDataMap["page"]),
+			"TotalPages": fmt.Sprintf(`json:"%s"`, responseDataMap["totalPages"]),
+			//"TotalCount": fmt.Sprintf(`json:"%s"`, responseDataMap.TotalCount),
+		}
+
+		// Создаём новую структуру с изменёнными тегами
+		newStruct := updateStructTags(api.APIResponse{}, newTags)
+
+		err := copyData(newStruct, &apiResponse)
+		if err != nil {
+			fmt.Println("Ошибка преобразования:", err)
+			return
+		}
+
+		err = writeDataFromApi(table.APIUrl, *table.AuthToken, table.Method, recordDataFunc, apiResponse)
+		if err != nil {
+			log.Printf("getApiData error: %v", err)
+		}
 	}
 }
 

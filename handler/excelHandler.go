@@ -11,46 +11,6 @@ import (
 )
 
 // GenerateExcel обработчик для генерации Excel-файла
-// curl --location 'http://localhost:8090/generate-excel' \
-// --header 'Content-Type: application/json' \
-//
-//	--data '{
-//	 "apiUrl": "http://localhost/v1/admin/merchant-contacts",
-//	 "authToken": "eyJ0eXAiOi...",
-//	 "fieldLabels": {
-//	   "post": {
-//	       "title": "Должность",
-//	       "titleParams": {
-//	           "style": {
-//	               "fontColor": "000000",
-//	               "bgColor": "hhhhhh",
-//	               "border": "000000"
-//	           }
-//	       },
-//	       "valueParams": {
-//	           "style": {
-//	               "fontColor": "hhhhhh",
-//	               "bgColor": "000000",
-//	               "border": "000000"
-//	           }
-//	       }
-//	   },
-//	   "fullName": {
-//	       "title": "ФИО",
-//	       "titleParams": {
-//	           "style": {
-//	               "border": "000000"
-//	           }
-//	       }
-//	   },
-//	   "phone": {
-//	       "title": "Телефон"
-//	   },
-//	   "createdAt.date": {
-//	       "title": "Дата создания"
-//	   }
-//	 }
-//	}'
 func GenerateExcel(c *gin.Context) {
 	var req model.RequestData
 	if err := c.ShouldBindJSON(&req); err != nil {

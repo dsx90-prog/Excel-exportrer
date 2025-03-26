@@ -1,0 +1,134 @@
+# curl --location 'http://localhost:8090/generate-excel'
+#--header 'Content-Type: application/json'
+#--header 'Cookie: _csrf=X0dfNfdJ7BOzDnvJXBZj-TxlAx4-UdlW'
+#--data '{
+#  "table" : {
+#    "A1": {
+#        "value": "Таблица"
+#    },
+#    "C2": {
+#        "value": "Описание",
+#        "valueStyle": {
+#            "fontColor": "hhhhhh",
+#            "bgColor": "000000",
+#            "border": "000000"
+#        },
+#        "mergeColumn": 2
+#    },
+#    "A5": {
+#        "method": "POST",
+#        "apiUrl": "http://localhost/admin/products/list",
+#        "authToken": "eyJ0eXAiOiJKV1...",
+#        "fieldMap": {
+#            "title": {
+#                "title": "Заголовок",
+#                "titleStyle": {
+#                    "fontColor": "000000",
+#                    "bgColor": "hhhhhh",
+#                    "border": "000000"
+#                },
+#                "valueStyle": {
+#                    "fontColor": "hhhhhh",
+#                    "bgColor": "000000",
+#                    "border": "000000"
+#                }
+#            },
+#            "sku": {
+#                "title": "СКУ",
+#                "titleStyle": {
+#                    "border": "000000"
+#                }
+#            },
+#            "price": {
+#                "title": "Цена"
+#            },
+#            "description": {
+#                "title": "Описание"
+#            },
+#            "isActive": {
+#                "title": "Активен"
+#            },
+#            "createdAt": {
+#                "title": "Создан"
+#            },
+#            "merchant.title": {
+#                "title": "Название мерчанта"
+#            }
+#        },
+#        "responseDataMap": {
+#            "page": "currPage",
+#            "totalPages": "pages",
+#            "limit": "limit"
+#        }
+#    }
+#  }
+#}'
+POST http://localhost:8090/generate-excel
+Cookie: _csrf=X0dfNfdJ7BOzDnvJXBZj-TxlAx4-UdlW
+Content-Type: application/json
+
+{
+  "table" : {
+    "A1": {
+      "value": "Таблица"
+    },
+    "C2": {
+      "value": "Описание",
+      "valueStyle": {
+        "fontColor": "hhhhhh",
+        "bgColor": "000000",
+        "border": "000000"
+      },
+      "mergeColumn": 2
+    },
+    "A5": {
+      "method": "POST",
+      "apiUrl": "http://localhost/admin/products/list",
+      "authToken": "eyJ0eXAiOiJKV1...",
+      "fieldMap": {
+        "title": {
+          "title": "Заголовок",
+          "titleStyle": {
+            "fontColor": "000000",
+            "bgColor": "hhhhhh",
+            "border": "000000"
+          },
+          "valueStyle": {
+            "fontColor": "hhhhhh",
+            "bgColor": "000000",
+            "border": "000000"
+          }
+        },
+        "sku": {
+          "title": "СКУ",
+          "titleStyle": {
+            "border": "000000"
+          }
+        },
+        "price": {
+          "title": "Цена"
+        },
+        "description": {
+          "title": "Описание"
+        },
+        "isActive": {
+          "title": "Активен"
+        },
+        "createdAt": {
+          "title": "Создан"
+        },
+        "merchant.title": {
+          "title": "Название мерчанта"
+        }
+      },
+      "responseDataMap": {
+        "page": "currPage",
+        "totalPages": "pages",
+        "limit": "limit"
+      }
+    }
+  }
+}
+
+###
+
