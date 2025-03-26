@@ -1,20 +1,53 @@
 package model
 
-// RequestData структура запроса для генерации Excel
+// RequestData — главная структура запроса
 type RequestData struct {
-	APIUrl      string                `json:"apiUrl" binding:"required"` // URL для получения данных
-	AuthToken   string                `json:"authToken,omitempty"`
-	FieldLabels map[string]FieldLabel `json:"fieldLabels" binding:"required"` // Карта перевода полей (например, "fullName": "ФИО")
+	Table map[string]interface{} `json:"table"`
 }
 
-type FieldLabel struct {
-	Title       string  `json:"title"`
-	TitleParams *Params `json:"titleParams,omitempty"`
-	ValueParams *Params `json:"valueParams,omitempty"`
+type Data map[string]BaseFields
+
+type BaseFields interface {
+	Fields() interface{}
 }
 
-type Params struct {
-	Style *StyleParams `json:"style,omitempty"`
+type Table struct {
+	FieldMap    map[string]FieldTable `json:"fieldMap"`
+	MergeColumn int                   `json:"mergeColumn,omitempty"`
+}
+
+func (t Table) Fields() interface{} {
+	return t
+}
+
+type ApiTable struct {
+	FieldMap        map[string]FieldTable `json:"fieldMap"`
+	MergeColumn     *int                  `json:"mergeColumn,omitempty"`
+	APIUrl          string                `json:"apiUrl,omitempty"`
+	AuthToken       *string               `json:"authToken,omitempty"`
+	ResponseDataMap map[string]string     `json:"responseDataMap,omitempty"`
+	Method          *string               `json:"method,omitempty"`
+}
+
+func (t ApiTable) Fields() interface{} {
+	return t
+}
+
+type Cell struct {
+	Value       string       `json:"value"`
+	Style       *StyleParams `json:"valueStyle,omitempty"`
+	MergeColumn *int         `json:"mergeColumn,omitempty"`
+}
+
+func (t Cell) Fields() interface{} {
+	return t
+}
+
+type FieldTable struct {
+	Title       *string      `json:"title"`
+	TitleParams *StyleParams `json:"titleParams,omitempty"`
+	Value       *string      `json:"value,omitempty"`
+	ValueParams *StyleParams `json:"valueParams,omitempty"`
 }
 
 type StyleParams struct {
