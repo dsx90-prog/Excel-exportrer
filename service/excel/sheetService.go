@@ -5,35 +5,36 @@ import (
 	"excelExporter/service/api"
 	"fmt"
 	"log"
+	"reflect"
 	"strconv"
 	"unicode"
 )
 
 type Sheet struct {
-	file *excelService
+	file *fileService
 	name string
 }
 
 var idx int
 
-func NewSheet(file *excelService, name string) *Sheet {
+func NewSheet(file *fileService, name string) (*Sheet, error) {
 	idx++
 
 	if idx == 1 {
 		err := file.excel.SetSheetName(fmt.Sprintf("Sheet%d", idx), name)
 		if err != nil {
-			fmt.Println("Ошибка установки листа:", err)
+			return nil, fmt.Errorf("the error of installation of the sheet: %s", err)
 		}
 	} else {
 		if _, err := file.excel.NewSheet(name); err != nil {
-			fmt.Println("Ошибка создания листа:", err)
+			return nil, fmt.Errorf("the error of creating a sheet: %s", err)
 		}
 	}
 
 	return &Sheet{
 		file: file,
 		name: name,
-	}
+	}, nil
 }
 
 func (sheet Sheet) rangeSheetData(request model.Data) {
@@ -50,7 +51,7 @@ func (sheet Sheet) rangeSheetData(request model.Data) {
 				continue
 			}
 		default:
-			fmt.Println("Неизвестная структура")
+			fmt.Println("unknown structure")
 		}
 	}
 }
@@ -83,30 +84,30 @@ func (sheet Sheet) rangeTable(startCell string, table model.ApiTable) {
 	}
 
 	// Записать занные из API
-	if table.APIUrl != "" {
-		var apiResponse = api.APIResponse{}
+	if url := table.ApiConfig.Url; url != "" {
+		var apiResponse api.APIResponse
 
-		responseDataMap := table.ResponseDataMap
-		// Новые теги для структуры
-		newTags := map[string]string{
-			"Page":       fmt.Sprintf(`json:"%s"`, responseDataMap["page"]),
-			"TotalPages": fmt.Sprintf(`json:"%s"`, responseDataMap["totalPages"]),
-			//"TotalCount": fmt.Sprintf(`json:"%s"`, responseDataMap.TotalCount),
-		}
-
-		// Создаём новую структуру с изменёнными тегами
-		newStruct := updateStructTags(api.APIResponse{}, newTags)
-
-		err := copyData(newStruct, &apiResponse)
+		err := writeDataFromApi(table.ApiConfig.Values(), recordDataFunc, apiResponse)
 		if err != nil {
-			fmt.Println("Ошибка преобразования:", err)
-			return
+			log.Printf("write data from Api error: %v", err)
 		}
+	}
+}
 
-		err = writeDataFromApi(table.APIUrl, *table.AuthToken, table.Method, recordDataFunc, apiResponse)
-		if err != nil {
-			log.Printf("getApiData error: %v", err)
-		}
+func printStructTags(s interface{}) {
+	t := reflect.TypeOf(s)
+
+	// Если это указатель, разыменовываем его
+	if t.Kind() == reflect.Ptr {
+		t = t.Elem()
+	}
+
+	// Проходим по полям структуры
+	for i := 0; i < t.NumField(); i++ {
+		field := t.Field(i)
+		jsonTag := field.Tag.Get("json") // Получаем тег "json"
+
+		fmt.Printf("Поле: %s, Тип: %s, JSON тег: %s\n", field.Name, field.Type, jsonTag)
 	}
 }
 
@@ -133,8 +134,9 @@ func charToNumber(c rune) int {
 
 // splitLettersAndNumbers разделяет строку на буквы и число
 func splitLettersAndNumbers(s string) (string, int, error) {
-	var letters string
-	var numStr string
+	var (
+		letters, numStr string
+	)
 
 	// Разбираем строку
 	for _, r := range s {
@@ -148,7 +150,7 @@ func splitLettersAndNumbers(s string) (string, int, error) {
 	// Преобразуем число
 	num, err := strconv.Atoi(numStr)
 	if err != nil {
-		return "", 0, fmt.Errorf("число не найдено")
+		return "", 0, fmt.Errorf("the row is not indicated in: %s", s)
 	}
 
 	return letters, num, nil

@@ -3,61 +3,41 @@ package api
 import (
 	"bytes"
 	"encoding/json"
+	"excelExporter/model"
 	"fmt"
 	"io"
 	"log"
 	"net/http"
+	"net/url"
 )
 
 type ApiService struct {
-	method           string
-	apiUrl           string
-	authToken        string
-	requestStructMap RequestStructMap
-}
-
-type RequestStructMap struct {
-	DataField string
-	Page      string
-	Limit     string
-	Filters   string
+	method            string
+	apiUrl            string
+	authToken         string
+	requestStructMap  model.RequestStructMap
+	responseStructMap model.ResponseStructMap
 }
 
 // 1.29
-const structResults = "results"
-const structLimit = "limit"
-const structPage = "page"
-const structFilters = "filters"
 
 const defaultLimit = 1000
 
-func NewRequest(apiUrl, authToken string, method *string, requestStructMap *RequestStructMap) *ApiService {
+func NewRequest(params model.ApiConfig) *ApiService {
 	f := ApiService{
-		apiUrl:    apiUrl,
-		authToken: authToken,
+		apiUrl:            params.Url,
+		method:            params.Method,
+		requestStructMap:  params.RequestStructMap.Values(),
+		responseStructMap: params.ResponseStructMap,
+	}
+
+	if params.Token != "" {
+		f.authToken = params.Token
 	}
 
 	f.method = "GET"
-	if method != nil {
-		f.method = *method
-	}
-
-	if requestStructMap != nil {
-		if requestStructMap.DataField == "" {
-			f.requestStructMap.DataField = structResults
-		}
-
-		if requestStructMap.Page == "" {
-			f.requestStructMap.Page = structPage
-		}
-
-		if requestStructMap.Limit == "" {
-			f.requestStructMap.Limit = structLimit
-		}
-
-		if requestStructMap.Filters == "" {
-			f.requestStructMap.Filters = structFilters
-		}
+	if params.Method != "" {
+		f.method = params.Method
 	}
 
 	return &f
@@ -71,38 +51,29 @@ func (f ApiService) createRequest(page int) (*http.Request, error) {
 		err  error
 	)
 
+	// Формируем JSON-объект с параметрами
+	requestData := map[string]interface{}{
+		f.requestStructMap.Limit: defaultLimit,
+		f.requestStructMap.Page:  page,
+		//"filters":                f.requestStructMap.Filters, // Если фильтры нужны
+	}
+
+	log.Println(f.method, url, requestData)
+
 	if f.method == "GET" {
-		url = fmt.Sprintf(
-			"%s?%s=%d&%s=%d",
-			f.apiUrl,
-			f.requestStructMap.Limit,
-			defaultLimit,
-			f.requestStructMap.Page,
-			page,
-			//f.structMap.Filters,
-		)
-		log.Println(url)
+		url = createURL(url, requestData)
 	} else if f.method == "POST" {
-		// Формируем JSON-объект с параметрами
-		postData := map[string]interface{}{
-			f.requestStructMap.Limit: defaultLimit,
-			f.requestStructMap.Page:  page,
-			//"filters":                f.requestStructMap.Filters, // Если фильтры нужны
-		}
-
-		log.Println(url, postData)
-
 		// Кодируем данные в JSON
-		body, err = json.Marshal(postData)
+		body, err = json.Marshal(requestData)
 		if err != nil {
-			return nil, fmt.Errorf("ошибка кодирования JSON: %v", err)
+			return nil, fmt.Errorf("JSON coding error: %v", err)
 		}
 	}
 
 	// Создаём HTTP-запрос
 	req, err := http.NewRequest(f.method, url, bytes.NewBuffer(body))
 	if err != nil {
-		return nil, fmt.Errorf("ошибка создания запроса: %v", err)
+		return nil, fmt.Errorf("error of creating a request: %v", err)
 	}
 
 	// Если POST, добавляем заголовки
@@ -141,8 +112,37 @@ func (f ApiService) FetchDataWithPagination(
 			return err
 		}
 
-		if err = json.Unmarshal(body, &apiResponse); err != nil {
+		// Парсим сначала в map
+		var rawData map[string]interface{}
+		if err = json.Unmarshal(body, &rawData); err != nil {
 			return err
+		}
+
+		responseStructMap := f.responseStructMap.Values()
+
+		if results, ok := rawData[responseStructMap.DataField].([]interface{}); ok {
+			apiResponse.Results = make([]map[string]interface{}, len(results))
+			for i, item := range results {
+				if m, ok := item.(map[string]interface{}); ok {
+					apiResponse.Results[i] = m
+				} else {
+					return fmt.Errorf("invalid type in results array")
+				}
+			}
+		} else {
+			return fmt.Errorf("invalid type for %s field", responseStructMap.DataField)
+		}
+
+		if page, ok := rawData[responseStructMap.Page].(float64); ok {
+			apiResponse.Page = int(page)
+		} else {
+			return fmt.Errorf("invalid type for %s field", responseStructMap.Page)
+		}
+
+		if totalPages, ok := rawData[responseStructMap.TotalPages].(float64); ok {
+			apiResponse.TotalPages = int(totalPages)
+		} else {
+			return fmt.Errorf("invalid type for %s field", responseStructMap.TotalPages)
 		}
 
 		call(apiResponse.Results)
@@ -154,4 +154,20 @@ func (f ApiService) FetchDataWithPagination(
 	}
 
 	return nil
+}
+
+func createURL(baseURL string, params map[string]interface{}) string {
+	u, err := url.Parse(baseURL)
+	if err != nil {
+		return ""
+	}
+
+	// Создаём параметры запроса
+	query := u.Query()
+	for key, value := range params {
+		query.Set(key, fmt.Sprintf("%v", value)) // Приводим любое значение к строке
+	}
+	u.RawQuery = query.Encode()
+
+	return u.String()
 }

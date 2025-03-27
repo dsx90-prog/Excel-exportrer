@@ -19,12 +19,9 @@ func (t Table) Fields() interface{} {
 }
 
 type ApiTable struct {
-	FieldMap        map[string]FieldTable `json:"fieldMap"`
-	MergeColumn     *int                  `json:"mergeColumn,omitempty"`
-	APIUrl          string                `json:"apiUrl,omitempty"`
-	AuthToken       *string               `json:"authToken,omitempty"`
-	ResponseDataMap map[string]string     `json:"responseDataMap,omitempty"`
-	Method          *string               `json:"method,omitempty"`
+	FieldMap    map[string]FieldTable `json:"fieldMap"`
+	MergeColumn *int                  `json:"mergeColumn,omitempty"`
+	ApiConfig   *ApiConfig            `json:"apiConfig,omitempty"`
 }
 
 func (t ApiTable) Fields() interface{} {
@@ -39,6 +36,69 @@ type Cell struct {
 
 func (t Cell) Fields() interface{} {
 	return t
+}
+
+type ApiConfig struct {
+	Url               string            `json:"url,omitempty"`
+	Method            string            `json:"method,omitempty"` // Default value GET
+	Token             string            `json:"token,omitempty"`
+	ResponseStructMap ResponseStructMap `json:"responseStructMap,omitempty"`
+	RequestStructMap  RequestStructMap  `json:"requestStructMap,omitempty"`
+}
+
+func (c ApiConfig) Values() ApiConfig {
+	if c.Method == "" {
+		c.Method = "GET"
+	}
+
+	return c
+}
+
+type ResponseStructMap struct {
+	DataField  string `json:"dataField,omitempty"`
+	Page       string `json:"page,omitempty"`
+	TotalPages string `json:"totalPages,omitempty"`
+	TotalCount string `json:"totalCount,omitempty"`
+}
+
+// Values Устанавливаю значения по умолчанию
+func (r ResponseStructMap) Values() ResponseStructMap {
+	if r.DataField == "" {
+		r.DataField = "results"
+	}
+	if r.TotalPages == "" {
+		r.TotalPages = "totalPages"
+	}
+	if r.Page == "" {
+		r.Page = "page"
+	}
+	if r.TotalCount == "" {
+		r.TotalCount = "count"
+	}
+
+	return r
+}
+
+type RequestStructMap struct {
+	//DataField string
+	Page    string
+	Limit   string
+	Filters string
+}
+
+// Values Устанавливаю значения по умолчанию
+func (r RequestStructMap) Values() RequestStructMap {
+	if r.Limit == "" {
+		r.Limit = "limit"
+	}
+	if r.Page == "" {
+		r.Page = "page"
+	}
+	if r.Filters == "" {
+		r.Filters = "filters"
+	}
+
+	return r
 }
 
 type FieldTable struct {

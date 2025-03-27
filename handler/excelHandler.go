@@ -23,7 +23,7 @@ func GenerateExcel(c *gin.Context) {
 		reflect.TypeOf(model.Cell{}),
 	}
 
-	data, fileName, err := excel.GenerateExcelFile(req, modelTypes)
+	data, fileName, err := excel.GenerateFile(req, modelTypes)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to create file"})
 		return
