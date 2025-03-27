@@ -1,4 +1,4 @@
-package service
+package excel
 
 import (
 	"excelExporter/model"
@@ -9,7 +9,53 @@ import (
 	"unicode"
 )
 
-func (sheet excelSheet) rangeTable(startCell string, table model.ApiTable) {
+type Sheet struct {
+	file *excelService
+	name string
+}
+
+var idx int
+
+func NewSheet(file *excelService, name string) *Sheet {
+	idx++
+
+	if idx == 1 {
+		err := file.excel.SetSheetName(fmt.Sprintf("Sheet%d", idx), name)
+		if err != nil {
+			fmt.Println("Ошибка установки листа:", err)
+		}
+	} else {
+		if _, err := file.excel.NewSheet(name); err != nil {
+			fmt.Println("Ошибка создания листа:", err)
+		}
+	}
+
+	return &Sheet{
+		file: file,
+		name: name,
+	}
+}
+
+func (sheet Sheet) rangeSheetData(request model.Data) {
+	for cellIdx, cellData := range request {
+		switch v := cellData.(type) {
+		//case *model.Table:
+		//	sheet.rangeTable(cellIdx, *v)
+		case *model.ApiTable:
+			sheet.rangeTable(cellIdx, *v)
+		case *model.Cell:
+			cell := GetCell(sheet, cellIdx)
+			err := cell.SetData(v.Value, v.ValueStyle)
+			if err != nil {
+				continue
+			}
+		default:
+			fmt.Println("Неизвестная структура")
+		}
+	}
+}
+
+func (sheet Sheet) rangeTable(startCell string, table model.ApiTable) {
 	colSymbol, rowIndex, _ := splitLettersAndNumbers(startCell)
 	colIndex := charToNumber([]rune(colSymbol)[0])
 
@@ -64,7 +110,7 @@ func (sheet excelSheet) rangeTable(startCell string, table model.ApiTable) {
 	}
 }
 
-func (sheet excelSheet) rangeColumn(table model.ApiTable, columnKeys []string, row map[string]interface{}, rowIndex int) {
+func (sheet Sheet) rangeColumn(table model.ApiTable, columnKeys []string, row map[string]interface{}, rowIndex int) {
 	for colIndexData, key := range columnKeys {
 		cell := fmt.Sprintf("%c%d", 'A'+colIndexData, rowIndex)
 		value, exists := ExtractNestedField(row, key)

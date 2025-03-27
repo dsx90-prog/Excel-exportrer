@@ -1,4 +1,4 @@
-package service
+package excel
 
 import (
 	"encoding/json"
@@ -10,7 +10,7 @@ import (
 )
 
 type CellData struct {
-	sheet excelSheet
+	sheet Sheet
 	cell  string
 }
 
@@ -18,7 +18,7 @@ func getCellIndex(colIndex uint8) string {
 	return fmt.Sprintf("%c1", 'A'+colIndex-1)
 }
 
-func GetCell(sheet excelSheet, cell string) *CellData {
+func GetCell(sheet Sheet, cell string) *CellData {
 	return &CellData{
 		sheet: sheet,
 		cell:  cell,

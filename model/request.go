@@ -1,9 +1,7 @@
 package model
 
 // RequestData — главная структура запроса
-type RequestData struct {
-	Table map[string]interface{} `json:"table"`
-}
+type RequestData map[string]map[string]interface{}
 
 type Data map[string]BaseFields
 

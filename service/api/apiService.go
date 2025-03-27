@@ -90,8 +90,7 @@ func (f ApiService) createRequest(page int) (*http.Request, error) {
 			//"filters":                f.requestStructMap.Filters, // Если фильтры нужны
 		}
 
-		log.Println(url)
-		log.Println(postData)
+		log.Println(url, postData)
 
 		// Кодируем данные в JSON
 		body, err = json.Marshal(postData)
