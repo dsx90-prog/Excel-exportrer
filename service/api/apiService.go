@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"excelExporter/model"
 	"fmt"
+	"github.com/gin-gonic/gin"
 	"io"
 	"log"
 	"net/http"
@@ -13,26 +14,28 @@ import (
 
 type ApiService struct {
 	method            string
-	apiUrl            string
-	authToken         string
+	url               string
+	token             string
 	requestStructMap  model.RequestStructMap
 	responseStructMap model.ResponseStructMap
+	ctx               *gin.Context
 }
 
 // 1.29
 
 const defaultLimit = 1000
 
-func NewRequest(params model.ApiConfig) *ApiService {
+func NewRequest(ctx *gin.Context, params model.ApiConfig) *ApiService {
 	f := ApiService{
-		apiUrl:            params.Url,
+		ctx:               ctx,
+		url:               params.Url,
 		method:            params.Method,
 		requestStructMap:  params.RequestStructMap.Values(),
 		responseStructMap: params.ResponseStructMap,
 	}
 
 	if params.Token != "" {
-		f.authToken = params.Token
+		f.token = params.Token
 	}
 
 	f.method = "GET"
@@ -46,7 +49,7 @@ func NewRequest(params model.ApiConfig) *ApiService {
 // Создаёт HTTP-запрос с параметрами
 func (f ApiService) createRequest(page int) (*http.Request, error) {
 	var (
-		url  = f.apiUrl
+		url  = f.url
 		body []byte
 		err  error
 	)
@@ -81,7 +84,7 @@ func (f ApiService) createRequest(page int) (*http.Request, error) {
 		req.Header.Set("Content-Type", "application/json")
 	}
 
-	req.Header.Set("Authorization", "Bearer "+f.authToken)
+	req.Header.Set("Authorization", "Bearer "+f.token)
 
 	return req, nil
 }

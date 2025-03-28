@@ -4,6 +4,7 @@ import (
 	"excelExporter/model"
 	"excelExporter/service/api"
 	"fmt"
+	"github.com/gin-gonic/gin"
 	"log"
 	"reflect"
 	"strconv"
@@ -37,13 +38,13 @@ func NewSheet(file *fileService, name string) (*Sheet, error) {
 	}, nil
 }
 
-func (sheet Sheet) rangeSheetData(request model.Data) {
+func (sheet Sheet) rangeSheetData(ctx *gin.Context, request model.Data) {
 	for cellIdx, cellData := range request {
 		switch v := cellData.(type) {
 		//case *model.Table:
 		//	sheet.rangeTable(cellIdx, *v)
 		case *model.ApiTable:
-			sheet.rangeTable(cellIdx, *v)
+			sheet.rangeTable(ctx, cellIdx, *v)
 		case *model.Cell:
 			cell := GetCell(sheet, cellIdx)
 			err := cell.SetData(v.Value, v.ValueStyle)
@@ -56,7 +57,7 @@ func (sheet Sheet) rangeSheetData(request model.Data) {
 	}
 }
 
-func (sheet Sheet) rangeTable(startCell string, table model.ApiTable) {
+func (sheet Sheet) rangeTable(ctx *gin.Context, startCell string, table model.ApiTable) {
 	colSymbol, rowIndex, _ := splitLettersAndNumbers(startCell)
 	colIndex := charToNumber([]rune(colSymbol)[0])
 
@@ -68,7 +69,7 @@ func (sheet Sheet) rangeTable(startCell string, table model.ApiTable) {
 		columnKeys = append(columnKeys, key)
 		colIndex++
 
-		err := GetCell(sheet, cell).SetData(*field.Title, field.TitleStyle)
+		err := GetCell(sheet, cell).SetData(field.Title, field.TitleStyle)
 		if err != nil {
 			continue
 		}
@@ -87,7 +88,7 @@ func (sheet Sheet) rangeTable(startCell string, table model.ApiTable) {
 	if url := table.ApiConfig.Url; url != "" {
 		var apiResponse api.APIResponse
 
-		err := writeDataFromApi(table.ApiConfig.Values(), recordDataFunc, apiResponse)
+		err := writeDataFromApi(ctx, table.ApiConfig.Values(), recordDataFunc, apiResponse)
 		if err != nil {
 			log.Printf("write data from Api error: %v", err)
 		}

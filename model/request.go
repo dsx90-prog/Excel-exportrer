@@ -1,11 +1,25 @@
 package model
 
+import (
+	"fmt"
+	"reflect"
+)
+
 // RequestData — главная структура запроса
 type RequestData map[string]map[string]interface{}
 
 type Data map[string]BaseFields
 
+type Structures interface {
+	isEmptyStruct() bool
+}
+
+type Validate interface {
+	Validation() error
+}
+
 type BaseFields interface {
+	Validate
 	Fields() interface{}
 }
 
@@ -18,40 +32,8 @@ func (t Table) Fields() interface{} {
 	return t
 }
 
-type ApiTable struct {
-	FieldMap    map[string]FieldTable `json:"fieldMap"`
-	MergeColumn *int                  `json:"mergeColumn,omitempty"`
-	ApiConfig   *ApiConfig            `json:"apiConfig,omitempty"`
-}
-
-func (t ApiTable) Fields() interface{} {
-	return t
-}
-
-type Cell struct {
-	Value       string       `json:"value"`
-	ValueStyle  *StyleParams `json:"valueStyle,omitempty"`
-	MergeColumn *int         `json:"mergeColumn,omitempty"`
-}
-
-func (t Cell) Fields() interface{} {
-	return t
-}
-
-type ApiConfig struct {
-	Url               string            `json:"url,omitempty"`
-	Method            string            `json:"method,omitempty"` // Default value GET
-	Token             string            `json:"token,omitempty"`
-	ResponseStructMap ResponseStructMap `json:"responseStructMap,omitempty"`
-	RequestStructMap  RequestStructMap  `json:"requestStructMap,omitempty"`
-}
-
-func (c ApiConfig) Values() ApiConfig {
-	if c.Method == "" {
-		c.Method = "GET"
-	}
-
-	return c
+func (t Table) Validation() error {
+	return nil
 }
 
 type ResponseStructMap struct {
@@ -102,16 +84,25 @@ func (r RequestStructMap) Values() RequestStructMap {
 }
 
 type FieldTable struct {
-	Title      *string      `json:"title"`
-	TitleStyle *StyleParams `json:"titleStyle,omitempty"`
-	Value      *string      `json:"value,omitempty"`
-	ValueStyle *StyleParams `json:"valueStyle,omitempty"`
+	Title      string      `json:"title"`
+	TitleStyle StyleParams `json:"titleStyle,omitempty"`
+	Value      string      `json:"value,omitempty"`
+	ValueStyle StyleParams `json:"valueStyle,omitempty"`
 }
 
-type StyleParams struct {
-	FontColor string `json:"fontColor,omitempty"`
-	BgColor   string `json:"bgColor,omitempty"`
-	//Border    []excelize.Border `json:"border,omitempty"`
-	Width  float64 `json:"width,omitempty"`
-	Height float64 `json:"height,omitempty"`
+func (t FieldTable) Validation() (err error) {
+	err = t.TitleStyle.Validation()
+	if err != nil {
+		return fmt.Errorf("titleStyle / %s", err.Error())
+	}
+	err = t.ValueStyle.Validation()
+	if err != nil {
+		return fmt.Errorf("valueStyle / %s", err.Error())
+	}
+	return nil
+}
+
+// Функция для проверки структуры на пустоту
+func isEmptyStruct(s interface{}) bool {
+	return reflect.DeepEqual(s, reflect.Zero(reflect.TypeOf(s)).Interface())
 }

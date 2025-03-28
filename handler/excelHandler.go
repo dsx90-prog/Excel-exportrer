@@ -3,9 +3,10 @@ package handler
 import (
 	"excelExporter/model"
 	"excelExporter/service/excel"
+	"excelExporter/service/parser"
+	"fmt"
 	"github.com/gin-gonic/gin"
 	"net/http"
-	"reflect"
 )
 
 // GenerateExcel обработчик для генерации Excel-файла
@@ -16,16 +17,25 @@ func GenerateExcel(c *gin.Context) {
 		return
 	}
 
-	// Создаём массив возможных типов
-	modelTypes := []reflect.Type{
-		reflect.TypeOf(model.Table{}),
-		reflect.TypeOf(model.ApiTable{}),
-		reflect.TypeOf(model.Cell{}),
-	}
-
-	data, fileName, err := excel.GenerateFile(req, modelTypes)
+	data, fileName, err := excel.GenerateFile(c, req)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to create file"})
+		switch err.(type) {
+		case parser.InvalidArgumentError:
+			c.JSON(
+				http.StatusBadRequest,
+				gin.H{"error": err.Error()},
+			)
+		case parser.InvalidCellDataError:
+			c.JSON(
+				http.StatusBadRequest,
+				gin.H{"error": err.Error()},
+			)
+		default:
+			c.JSON(
+				http.StatusInternalServerError,
+				gin.H{"error": fmt.Sprintf("Failed to create file %s", err)},
+			)
+		}
 		return
 	}
 

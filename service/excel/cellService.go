@@ -1,12 +1,15 @@
 package excel
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"excelExporter/model"
 	"fmt"
 	"github.com/xuri/excelize/v2"
 	"log"
 	"strings"
+	"sync"
 )
 
 type CellData struct {
@@ -41,14 +44,14 @@ func (cell CellData) SetStyle(styleID int) error {
 	return nil
 }
 
-func (cell CellData) SetData(value interface{}, params *model.StyleParams) error {
+func (cell CellData) SetData(value interface{}, params model.StyleParams) error {
 	err := cell.SetValue(value)
 	if err != nil {
 		return err
 	}
 
 	// Применение стилей, если есть
-	err = cell.SetStyle(cell.generateStyle(params))
+	err = cell.SetStyle(cell.buildStyle(params))
 	if err != nil {
 		return err
 	}
@@ -74,61 +77,94 @@ func ExtractNestedField(data map[string]interface{}, path string) (interface{}, 
 	return current, true
 }
 
-func (cell CellData) generateStyle(field *model.StyleParams) int {
-	styleMap := buildStyleMap(field)
+var styleHashes sync.Map // потокобезопасное хранилище стилей
 
-	style, err := mapToStyle(styleMap)
+// hashStruct хеширует структуру
+func hashStruct(data interface{}) (string, error) {
+	jsonData, err := json.Marshal(data)
 	if err != nil {
-		log.Println("Ошибка преобразования стиля:", err)
+		return "", err
+	}
+	hash := sha256.Sum256(jsonData)
+	return hex.EncodeToString(hash[:]), nil
+}
+
+// buildStyle создает стиль для ячейки с кешированием
+func (cell CellData) buildStyle(params model.StyleParams) int {
+	hashParams, err := hashStruct(params)
+	if err != nil {
+		log.Println("Ошибка сериализации стиля:", err)
+		return 0
 	}
 
-	styleID, err := cell.sheet.file.excel.NewStyle(style)
-	if err != nil {
-		log.Println("Ошибка применения стиля:", err)
+	// Проверка кеша
+	if styleID, ok := styleHashes.Load(hashParams); ok {
+		return styleID.(int)
 	}
+
+	style := excelize.Style{}
+
+	isNewStyle := false
+
+	if params.Font != nil {
+		font := params.Font
+		style.Font = &excelize.Font{
+			Color:     font.Color,
+			Underline: font.Underline,
+			Size:      font.Size,
+			Bold:      font.Bold,
+			Italic:    font.Italic,
+			Strike:    font.Strike,
+		}
+		isNewStyle = true
+	}
+
+	if params.Alignment != nil {
+		alignment := params.Alignment
+		style.Alignment = &excelize.Alignment{
+			Horizontal:      alignment.Horizontal,
+			Indent:          alignment.Indent,
+			JustifyLastLine: alignment.JustifyLastLine,
+			ReadingOrder:    alignment.ReadingOrder,
+			RelativeIndent:  alignment.RelativeIndent,
+			ShrinkToFit:     alignment.ShrinkToFit,
+			TextRotation:    alignment.TextRotation,
+			Vertical:        alignment.Vertical,
+			WrapText:        alignment.WrapText,
+		}
+		isNewStyle = true
+	}
+
+	if params.BorderColor != "" {
+		style.Border = []excelize.Border{
+			{Type: "thin", Color: params.BorderColor},
+		}
+		isNewStyle = true
+	}
+
+	if params.BgColor != "" {
+		style.Fill = excelize.Fill{
+			Pattern: 1,
+			Type:    "pattern",
+			Color:   []string{params.BgColor},
+		}
+		isNewStyle = true
+	}
+
+	// Проверяем, есть ли изменения в стиле
+	if isNewStyle == false {
+		return 0
+	}
+
+	// Создаем стиль в Excel
+	styleID, err := cell.sheet.file.excel.NewStyle(&style)
+	if err != nil {
+		log.Println("Ошибка при создании стиля:", err)
+		return 0
+	}
+
+	// Сохраняем в кеш
+	styleHashes.Store(hashParams, styleID)
 
 	return styleID
-}
-
-// Преобразование map[string]interface{} в структуру excelize.Style
-func mapToStyle(styleMap map[string]interface{}) (*excelize.Style, error) {
-	styleJSON, err := json.Marshal(styleMap)
-	if err != nil {
-		return nil, err
-	}
-
-	var style excelize.Style
-	if err := json.Unmarshal(styleJSON, &style); err != nil {
-		return nil, err
-	}
-
-	return &style, nil
-}
-
-func buildStyleMap(params *model.StyleParams) map[string]interface{} {
-	styleMap := make(map[string]interface{})
-
-	// Helper function to add style properties (font color, fill color, border)
-	addStyle := func(params *model.StyleParams) {
-		if params != nil {
-			if params.FontColor != "" {
-				styleMap["font"] = map[string]interface{}{
-					"color": params.FontColor,
-				}
-			}
-			if params.BgColor != "" {
-				styleMap["fill"] = map[string]interface{}{
-					"type":    "pattern",
-					"color":   []string{params.BgColor},
-					"pattern": 1,
-				}
-			}
-		}
-	}
-
-	if params != nil {
-		addStyle(params)
-	}
-
-	return styleMap
 }

@@ -5,26 +5,44 @@ import (
 	"excelExporter/model"
 	"excelExporter/service/api"
 	"fmt"
+	"github.com/gin-gonic/gin"
 	"github.com/mitchellh/mapstructure"
 	"github.com/xuri/excelize/v2"
-	"log"
 	"reflect"
 	"sync"
 	"time"
 )
+
+// InvalidArgumentError indicates that the caller is in error and passed an
+// incorrect value.
+type InvalidArgumentError string
+
+func (i InvalidArgumentError) Error() string {
+	return "invalid argument: " + string(i)
+}
+
+func (i InvalidArgumentError) PureError() string {
+	return string(i)
+}
+
+type InvalidCellDataError string
+
+func (i InvalidCellDataError) Error() string {
+	return "invalid cell data: " + string(i)
+}
 
 type fileService struct {
 	excel *excelize.File
 	wg    sync.WaitGroup
 }
 
-func GenerateFile(request model.RequestData, modelTypes []reflect.Type) ([]byte, string, error) {
+func GenerateFile(ctx *gin.Context, request model.RequestData) ([]byte, string, error) {
 	f := fileService{
 		excel: excelize.NewFile(),
 	}
 
 	for sheetName, sheetData := range request {
-		err := f.createSheet(sheetName, sheetData, modelTypes)
+		err := f.createSheet(ctx, sheetName, sheetData)
 		if err != nil {
 			return nil, "", err
 		}
@@ -36,7 +54,7 @@ func GenerateFile(request model.RequestData, modelTypes []reflect.Type) ([]byte,
 	return f.createFile()
 }
 
-func (f *fileService) createSheet(sheetName string, sheetData map[string]interface{}, modelTypes []reflect.Type) error {
+func (f *fileService) createSheet(ctx *gin.Context, sheetName string, sheetData map[string]interface{}) error {
 	sheet, err := NewSheet(f, sheetName)
 	if err != nil {
 		return err
@@ -45,8 +63,16 @@ func (f *fileService) createSheet(sheetName string, sheetData map[string]interfa
 	convertedFieldForStructure := make(map[string]model.BaseFields)
 
 	for key, value := range sheetData {
-		result, parseErr := tryParse(value.(map[string]interface{}), modelTypes...)
+		result, parseErr := tryParse(value.(map[string]interface{}))
 		if parseErr != nil {
+			switch parseErr.(type) {
+			case InvalidArgumentError:
+				return InvalidArgumentError(fmt.Sprintf("%s / %s / %s",
+					sheetName,
+					key,
+					parseErr.(InvalidArgumentError).PureError(),
+				))
+			}
 			return parseErr
 		}
 		convertedFieldForStructure[key] = result
@@ -57,7 +83,12 @@ func (f *fileService) createSheet(sheetName string, sheetData map[string]interfa
 
 	go func() {
 		defer f.wg.Done() // Уменьшаем счётчик по завершении
-		sheet.rangeSheetData(convertedFieldForStructure)
+		select {
+		case <-ctx.Done(): // Если контекст отменен — выходим
+			return
+		default:
+			sheet.rangeSheetData(ctx, convertedFieldForStructure)
+		}
 	}()
 
 	return nil
@@ -76,8 +107,8 @@ func (f *fileService) createFile() ([]byte, string, error) {
 	return buf.Bytes(), fileName, nil
 }
 
-func writeDataFromApi(params model.ApiConfig, call func(data []map[string]interface{}), apiResponse api.APIResponse) error {
-	r := api.NewRequest(params)
+func writeDataFromApi(ctx *gin.Context, params model.ApiConfig, call func(data []map[string]interface{}), apiResponse api.APIResponse) error {
+	r := api.NewRequest(ctx, params)
 	return r.FetchDataWithPagination(call, apiResponse)
 }
 
@@ -118,13 +149,7 @@ func copyData(from, to interface{}) error {
 	return json.Unmarshal(data, to)
 }
 
-func tryParse(data map[string]interface{}, modelTypes ...reflect.Type) (model.BaseFields, error) {
-	//for _, modelType := range modelTypes {
-	//	newModel := reflect.New(modelType).Interface() // Создаём новый экземпляр
-	//	if err := mapstructure.Decode(data, newModel); err == nil {
-	//		return newModel, true
-	//	}
-	//}
+func tryParse(data map[string]interface{}) (model.BaseFields, error) {
 	if data["value"] != nil {
 		return isValidTable(data, &model.Cell{})
 	}
@@ -141,15 +166,19 @@ func tryParse(data map[string]interface{}, modelTypes ...reflect.Type) (model.Ba
 }
 
 // Универсальная функция для проверки данных и заполнения структуры
-func isValidTable(data interface{}, model model.BaseFields) (model.BaseFields, error) {
+func isValidTable(data interface{}, model model.BaseFields) (result model.BaseFields, err error) {
 	if model == nil {
 		return nil, fmt.Errorf("model is null")
 	}
 
-	err := mapstructure.Decode(data, model)
+	err = mapstructure.Decode(data, model)
 	if err != nil {
-		log.Println(err)
-		return nil, err
+		return nil, InvalidCellDataError(err.Error())
+	}
+
+	err = model.Validation()
+	if err != nil {
+		return nil, InvalidArgumentError(err.Error())
 	}
 
 	// Возвращаем разыменованный указатель
