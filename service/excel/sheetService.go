@@ -16,11 +16,7 @@ type Sheet struct {
 	name string
 }
 
-var idx int
-
-func NewSheet(file *fileService, name string) (*Sheet, error) {
-	idx++
-
+func NewSheet(file *fileService, name string, idx int) (*Sheet, error) {
 	if idx == 1 {
 		err := file.excel.SetSheetName(fmt.Sprintf("Sheet%d", idx), name)
 		if err != nil {

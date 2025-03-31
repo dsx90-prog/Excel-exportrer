@@ -14,13 +14,13 @@ type fileService struct {
 	wg    sync.WaitGroup
 }
 
-func GenerateFile(ctx *gin.Context, sheets map[string]model.Data) ([]byte, string, error) {
+func GenerateFile(ctx *gin.Context, sheets []model.SheetModels) ([]byte, string, error) {
 	f := fileService{
 		excel: excelize.NewFile(),
 	}
 
-	for sheetName, sheetData := range sheets {
-		err := f.createSheet(ctx, sheetName, sheetData)
+	for i, sheetData := range sheets {
+		err := f.createSheet(ctx, sheetData.Title, sheetData.Table, i+1)
 		if err != nil {
 			return nil, "", err
 		}
@@ -31,8 +31,8 @@ func GenerateFile(ctx *gin.Context, sheets map[string]model.Data) ([]byte, strin
 	return f.createFile()
 }
 
-func (f *fileService) createSheet(ctx *gin.Context, sheetName string, sheetData model.Data) error {
-	sheet, err := NewSheet(f, sheetName)
+func (f *fileService) createSheet(ctx *gin.Context, sheetName string, sheetData model.Data, idx int) error {
+	sheet, err := NewSheet(f, sheetName, idx)
 	if err != nil {
 		return err
 	}

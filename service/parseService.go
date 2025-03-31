@@ -20,14 +20,17 @@ func (i InvalidCellDataError) Error() string {
 	return string(i)
 }
 
-func ParseRequestData(ctx *gin.Context, request model.RequestData) (map[string]model.Data, error) {
-	sheets := make(map[string]model.Data)
-	for sheetName, sheetData := range request {
-		models, err := findSheetData(sheetName, sheetData)
+func ParseRequestData(ctx *gin.Context, request model.RequestData) ([]model.SheetModels, error) {
+	sheets := make([]model.SheetModels, 0, len(request))
+	for _, sheetData := range request {
+		models, err := findSheetData(sheetData.Title, sheetData.Table)
 		if err != nil {
 			return nil, err
 		}
-		sheets[sheetName] = models
+		sheets = append(sheets, model.SheetModels{
+			Title: sheetData.Title,
+			Table: models,
+		})
 	}
 	return sheets, nil
 }
