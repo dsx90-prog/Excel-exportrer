@@ -1,399 +1,418 @@
-###
-
 # curl --location 'http://localhost:8090/generate-excel'
 #--header 'Content-Type: application/json'
 #--header 'Cookie: _csrf=8pXGJEDKNGt3yIxatT7SBIR8PcN8Dyoi'
-#--data '[
-#   {
-#    "title": "Первая страница",
-#    "table": {
-#        "A1": {
-#            "value": "Таблица"
-#        },
-#        "C2": {
-#            "value": "Описание",
-#            "valueStyle": {
-#                "font":{
-#                    "color": "ffffff"
+#--data-raw '{
+#    "structure": [
+#        {
+#            "title": "Первая страница",
+#            "table": {
+#                "A1": {
+#                    "value": "Таблица"
 #                },
-#                "bgColor": "000000"
+#                "C2": {
+#                    "value": "Описание",
+#                    "valueStyle": {
+#                        "font":{
+#                            "color": "ffffff"
+#                        },
+#                        "bgColor": "000000"
 #
-#            },
-#            "mergeColumn": 2
+#                    },
+#                    "mergeColumn": 2
+#                },
+#                "A5": {
+#                    "apiConfig" : {
+#                        "method": "POST",
+#                        "url": "http://localhost/admin/products/list",
+#                        "token": "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJhcGkucHJvZGF2YXkubG9jYWxob3N0IiwiaWF0IjoiMTc0MjU2MDgyMCIsIm5iZiI6IjE3NDI1NjA4MjAiLCJkYXRhIjp7ImlkIjoxLCJmdWxsTmFtZSI6Ilx1MDQxMFx1MDQzNFx1MDQzY1x1MDQzOFx1MDQzZFx1MDQzOFx1MDQ0MVx1MDQ0Mlx1MDQ0MFx1MDQzMFx1MDQ0Mlx1MDQzZVx1MDQ0MCA0MzIiLCJwaG9uZSI6IjAwMDAwMDAwMDAiLCJlbWFpbCI6ImFkbWluQHByb2RhdmF5Lm1hcmtldCIsImlzQWN0aXZlIjp0cnVlLCJjcmVhdGVkQXQiOiIyMDIzLTAyLTE2IDE5OjMyOjQzKzAzIiwicmVmZXJlciI6bnVsbCwidXRtIjpudWxsLCJyZWNvdmVyeUF0dGVtcHRzIjowLCJzaWduSW5BdHRlbXB0cyI6MCwiYmxvY2tlZFVudGlsIjpudWxsLCJpc0Jsb2NrZWQiOmZhbHNlLCJtYW5hZ2VtZW50RGlyZWN0aW9uSWQiOm51bGwsImF1dGhUeXBlIjoicGFzc3dvcmQifX0.Cl6ZP0kGft5zrAa3f30n1zD-VQpSKkJUe91CkkgO44w",
+#                        "responseStructMap": {
+#                            "page": "currPage",
+#                            "totalPages": "pages",
+#                            "limit": "limit"
+#                        }
+#                    },
+#                    "fieldMap": [
+#                        {
+#                            "attribute": "title",
+#                            "title": "Заголовок",
+#                            "titleStyle": {
+#                                "font":{
+#                                    "color": "ee3c3c"
+#                                },
+#                                "bgColor": "3cee58",
+#                                "border": "000000"
+#                            },
+#                            "valueStyle": {
+#                                "font":{
+#                                    "color": "bc0000"
+#                                },
+#                                "bgColor": "000000",
+#                                "border": "000000"
+#                            }
+#                        },
+#                        {
+#                            "title": "Кастомное поле со значением по умолчанию",
+#                            "value": "Тут значение (ДА)"
+#                        },
+#                        {
+#                            "attribute": "sku",
+#                            "title": "СКУ",
+#                            "titleStyle": {
+#                                "border": "000000"
+#                            }
+#                        },
+#                        {
+#                            "attribute": "price",
+#                            "title": "Цена"
+#                        },
+#                        {
+#                            "attribute": "description",
+#                            "title": "Описание"
+#                        },
+#                        {
+#                            "attribute": "isActive",
+#                            "title": "Активен"
+#                        },
+#                        {
+#                            "attribute": "createdAt",
+#                            "title": "Создан"
+#                        },
+#                        {
+#                            "attribute": "merchant.title",
+#                            "title": "Название мерчанта"
+#                        }
+#                    ]
+#                }
+#            }
 #        },
-#        "A5": {
-#            "apiConfig" : {
-#                "method": "POST",
-#                "url": "http://localhost/admin/products/list",
-#                "token": "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJhcGkucHJvZGF2YXkubG9jYWxob3N0IiwiaWF0IjoiMTc0MjU2MDgyMCIsIm5iZiI6IjE3NDI1NjA4MjAiLCJkYXRhIjp7ImlkIjoxLCJmdWxsTmFtZSI6Ilx1MDQxMFx1MDQzNFx1MDQzY1x1MDQzOFx1MDQzZFx1MDQzOFx1MDQ0MVx1MDQ0Mlx1MDQ0MFx1MDQzMFx1MDQ0Mlx1MDQzZVx1MDQ0MCA0MzIiLCJwaG9uZSI6IjAwMDAwMDAwMDAiLCJlbWFpbCI6ImFkbWluQHByb2RhdmF5Lm1hcmtldCIsImlzQWN0aXZlIjp0cnVlLCJjcmVhdGVkQXQiOiIyMDIzLTAyLTE2IDE5OjMyOjQzKzAzIiwicmVmZXJlciI6bnVsbCwidXRtIjpudWxsLCJyZWNvdmVyeUF0dGVtcHRzIjowLCJzaWduSW5BdHRlbXB0cyI6MCwiYmxvY2tlZFVudGlsIjpudWxsLCJpc0Jsb2NrZWQiOmZhbHNlLCJtYW5hZ2VtZW50RGlyZWN0aW9uSWQiOm51bGwsImF1dGhUeXBlIjoicGFzc3dvcmQifX0.Cl6ZP0kGft5zrAa3f30n1zD-VQpSKkJUe91CkkgO44w",
-#                "responseStructMap": {
-#                    "page": "currPage",
-#                    "totalPages": "pages",
-#                    "limit": "limit"
-#                }
-#            },
-#            "fieldMap": [
-#                {
-#                    "attribute": "title",
-#                    "title": "Заголовок",
-#                    "titleStyle": {
-#                        "font":{
-#                            "color": "ee3c3c"
-#                        },
-#                        "bgColor": "3cee58",
-#                        "border": "000000"
+#        {
+#            "title": "Лист продуктов",
+#            "table": {
+#                "A1": {
+#                    "apiConfig" : {
+#                        "method": "POST",
+#                        "url": "http://localhost/admin/products/list",
+#                        "token": "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJhcGkucHJvZGF2YXkubG9jYWxob3N0IiwiaWF0IjoiMTc0MjU2MDgyMCIsIm5iZiI6IjE3NDI1NjA4MjAiLCJkYXRhIjp7ImlkIjoxLCJmdWxsTmFtZSI6Ilx1MDQxMFx1MDQzNFx1MDQzY1x1MDQzOFx1MDQzZFx1MDQzOFx1MDQ0MVx1MDQ0Mlx1MDQ0MFx1MDQzMFx1MDQ0Mlx1MDQzZVx1MDQ0MCA0MzIiLCJwaG9uZSI6IjAwMDAwMDAwMDAiLCJlbWFpbCI6ImFkbWluQHByb2RhdmF5Lm1hcmtldCIsImlzQWN0aXZlIjp0cnVlLCJjcmVhdGVkQXQiOiIyMDIzLTAyLTE2IDE5OjMyOjQzKzAzIiwicmVmZXJlciI6bnVsbCwidXRtIjpudWxsLCJyZWNvdmVyeUF0dGVtcHRzIjowLCJzaWduSW5BdHRlbXB0cyI6MCwiYmxvY2tlZFVudGlsIjpudWxsLCJpc0Jsb2NrZWQiOmZhbHNlLCJtYW5hZ2VtZW50RGlyZWN0aW9uSWQiOm51bGwsImF1dGhUeXBlIjoicGFzc3dvcmQifX0.Cl6ZP0kGft5zrAa3f30n1zD-VQpSKkJUe91CkkgO44w",
+#                        "responseStructMap": {
+#                            "page": "currPage",
+#                            "totalPages": "pages",
+#                            "limit": "limit"
+#                        }
 #                    },
-#                    "valueStyle": {
-#                        "font":{
-#                            "color": "bc0000"
+#                    "fieldMap": [
+#                        {
+#                            "attribute": "title",
+#                            "title": "Заголовок",
+#                            "titleStyle": {
+#                                "font":{
+#                                    "color": "ee3c3c"
+#                                },
+#                                "bgColor": "3cee58",
+#                                "border": "000000"
+#                            },
+#                            "valueStyle": {
+#                                "font":{
+#                                    "color": "bc0000"
+#                                },
+#                                "bgColor": "000000",
+#                                "border": "000000"
+#                            }
 #                        },
-#                        "bgColor": "000000",
-#                        "border": "000000"
-#                    }
-#                },
-#                {
-#                    "title": "Кастомное поле со значением по умолчанию",
-#                    "value": "Тут значение (ДА)"
-#                },
-#                {
-#                    "attribute": "sku",
-#                    "title": "СКУ",
-#                    "titleStyle": {
-#                        "border": "000000"
-#                    }
-#                },
-#                {
-#                    "attribute": "price",
-#                    "title": "Цена"
-#                },
-#                {
-#                    "attribute": "description",
-#                    "title": "Описание"
-#                },
-#                {
-#                    "attribute": "isActive",
-#                    "title": "Активен"
-#                },
-#                {
-#                    "attribute": "createdAt",
-#                    "title": "Создан"
-#                },
-#                {
-#                    "attribute": "merchant.title",
-#                    "title": "Название мерчанта"
-#                }
-#            ]
-#        }
-#    }
-#  },
-#  {
-#    "title": "Лист продуктов",
-#    "table": {
-#        "A1": {
-#            "apiConfig" : {
-#                "method": "POST",
-#                "url": "http://localhost/admin/products/list",
-#                "token": "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJhcGkucHJvZGF2YXkubG9jYWxob3N0IiwiaWF0IjoiMTc0MjU2MDgyMCIsIm5iZiI6IjE3NDI1NjA4MjAiLCJkYXRhIjp7ImlkIjoxLCJmdWxsTmFtZSI6Ilx1MDQxMFx1MDQzNFx1MDQzY1x1MDQzOFx1MDQzZFx1MDQzOFx1MDQ0MVx1MDQ0Mlx1MDQ0MFx1MDQzMFx1MDQ0Mlx1MDQzZVx1MDQ0MCA0MzIiLCJwaG9uZSI6IjAwMDAwMDAwMDAiLCJlbWFpbCI6ImFkbWluQHByb2RhdmF5Lm1hcmtldCIsImlzQWN0aXZlIjp0cnVlLCJjcmVhdGVkQXQiOiIyMDIzLTAyLTE2IDE5OjMyOjQzKzAzIiwicmVmZXJlciI6bnVsbCwidXRtIjpudWxsLCJyZWNvdmVyeUF0dGVtcHRzIjowLCJzaWduSW5BdHRlbXB0cyI6MCwiYmxvY2tlZFVudGlsIjpudWxsLCJpc0Jsb2NrZWQiOmZhbHNlLCJtYW5hZ2VtZW50RGlyZWN0aW9uSWQiOm51bGwsImF1dGhUeXBlIjoicGFzc3dvcmQifX0.Cl6ZP0kGft5zrAa3f30n1zD-VQpSKkJUe91CkkgO44w",
-#                "responseStructMap": {
-#                    "page": "currPage",
-#                    "totalPages": "pages",
-#                    "limit": "limit"
-#                }
-#            },
-#            "fieldMap": [
-#                {
-#                    "attribute": "title",
-#                    "title": "Заголовок",
-#                    "titleStyle": {
-#                        "font":{
-#                            "color": "ee3c3c"
+#                        {
+#                            "title": "Кастомное поле со значением по умолчанию",
+#                            "value": "Тут значение (ДА)"
 #                        },
-#                        "bgColor": "3cee58",
-#                        "border": "000000"
+#                        {
+#                            "attribute": "sku",
+#                            "title": "СКУ",
+#                            "titleStyle": {
+#                                "border": "000000"
+#                            }
+#                        },
+#                        {
+#                            "attribute": "price",
+#                            "title": "Цена"
+#                        },
+#                        {
+#                            "attribute": "description",
+#                            "title": "Описание"
+#                        },
+#                        {
+#                            "attribute": "isActive",
+#                            "title": "Активен"
+#                        },
+#                        {
+#                            "attribute": "createdAt",
+#                            "title": "Создан"
+#                        },
+#                        {
+#                            "attribute": "merchant.title",
+#                            "title": "Название мерчанта"
+#                        }
+#                    ]
+#                }
+#            }
+#        },
+#        {
+#            "title": "merchant-contacts",
+#            "table": {
+#                "A1": {
+#                    "apiConfig": {
+#                        "url": "http://localhost/v1/admin/merchant-contacts",
+#                        "token": "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJhcGkucHJvZGF2YXkubG9jYWxob3N0IiwiaWF0IjoiMTc0MjU2MDgyMCIsIm5iZiI6IjE3NDI1NjA4MjAiLCJkYXRhIjp7ImlkIjoxLCJmdWxsTmFtZSI6Ilx1MDQxMFx1MDQzNFx1MDQzY1x1MDQzOFx1MDQzZFx1MDQzOFx1MDQ0MVx1MDQ0Mlx1MDQ0MFx1MDQzMFx1MDQ0Mlx1MDQzZVx1MDQ0MCA0MzIiLCJwaG9uZSI6IjAwMDAwMDAwMDAiLCJlbWFpbCI6ImFkbWluQHByb2RhdmF5Lm1hcmtldCIsImlzQWN0aXZlIjp0cnVlLCJjcmVhdGVkQXQiOiIyMDIzLTAyLTE2IDE5OjMyOjQzKzAzIiwicmVmZXJlciI6bnVsbCwidXRtIjpudWxsLCJyZWNvdmVyeUF0dGVtcHRzIjowLCJzaWduSW5BdHRlbXB0cyI6MCwiYmxvY2tlZFVudGlsIjpudWxsLCJpc0Jsb2NrZWQiOmZhbHNlLCJtYW5hZ2VtZW50RGlyZWN0aW9uSWQiOm51bGwsImF1dGhUeXBlIjoicGFzc3dvcmQifX0.Cl6ZP0kGft5zrAa3f30n1zD-VQpSKkJUe91CkkgO44w"
 #                    },
-#                    "valueStyle": {
-#                        "font":{
-#                            "color": "bc0000"
+#                    "fieldMap": [
+#                        {
+#                            "attribute": "post",
+#                            "title": "Должность",
+#                            "titleStyle": {
+#                                "fontColor": "000000",
+#                                "bgColor": "hhhhhh",
+#                                "border": "000000"
+#                            },
+#                            "valueStyle": {
+#                                "fontColor": "hhhhhh",
+#                                "bgColor": "000000",
+#                                "border": "000000"
+#                            }
 #                        },
-#                        "bgColor": "000000",
-#                        "border": "000000"
-#                    }
-#                },
-#                {
-#                    "title": "Кастомное поле со значением по умолчанию",
-#                    "value": "Тут значение (ДА)"
-#                },
-#                {
-#                    "attribute": "sku",
-#                    "title": "СКУ",
-#                    "titleStyle": {
-#                        "border": "000000"
-#                    }
-#                },
-#                {
-#                    "attribute": "price",
-#                    "title": "Цена"
-#                },
-#                {
-#                    "attribute": "description",
-#                    "title": "Описание"
-#                },
-#                {
-#                    "attribute": "isActive",
-#                    "title": "Активен"
-#                },
-#                {
-#                    "attribute": "createdAt",
-#                    "title": "Создан"
-#                },
-#                {
-#                    "attribute": "merchant.title",
-#                    "title": "Название мерчанта"
+#                        {
+#                            "attribute": "fullName",
+#                            "title": "ФИО",
+#                            "titleStyle": {
+#                                "border": "000000"
+#                            }
+#                        },
+#                        {
+#                            "attribute": "phone",
+#                            "title": "Телефон"
+#                        },
+#                        {
+#                            "attribute": "createdAt.date",
+#                            "title": "Дата создания"
+#                        }
+#                    ]
 #                }
-#            ]
+#            }
 #        }
+#    ],
+#    "save": {
+#        "googleDrive": {
+#            "permissions": {
+#                "email@gmail.com": "reader"
+#            }
+#        },
+#        "local": true
 #    }
-#  },
-#  {
-#    "title": "merchant-contacts",
-#    "table": {
-#        "A1": {
-#            "apiConfig": {
-#                "url": "http://localhost/v1/admin/merchant-contacts",
-#                "token": "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJhcGkucHJvZGF2YXkubG9jYWxob3N0IiwiaWF0IjoiMTc0MjU2MDgyMCIsIm5iZiI6IjE3NDI1NjA4MjAiLCJkYXRhIjp7ImlkIjoxLCJmdWxsTmFtZSI6Ilx1MDQxMFx1MDQzNFx1MDQzY1x1MDQzOFx1MDQzZFx1MDQzOFx1MDQ0MVx1MDQ0Mlx1MDQ0MFx1MDQzMFx1MDQ0Mlx1MDQzZVx1MDQ0MCA0MzIiLCJwaG9uZSI6IjAwMDAwMDAwMDAiLCJlbWFpbCI6ImFkbWluQHByb2RhdmF5Lm1hcmtldCIsImlzQWN0aXZlIjp0cnVlLCJjcmVhdGVkQXQiOiIyMDIzLTAyLTE2IDE5OjMyOjQzKzAzIiwicmVmZXJlciI6bnVsbCwidXRtIjpudWxsLCJyZWNvdmVyeUF0dGVtcHRzIjowLCJzaWduSW5BdHRlbXB0cyI6MCwiYmxvY2tlZFVudGlsIjpudWxsLCJpc0Jsb2NrZWQiOmZhbHNlLCJtYW5hZ2VtZW50RGlyZWN0aW9uSWQiOm51bGwsImF1dGhUeXBlIjoicGFzc3dvcmQifX0.Cl6ZP0kGft5zrAa3f30n1zD-VQpSKkJUe91CkkgO44w"
-#            },
-#            "fieldMap": [
-#                {
-#                    "attribute": "post",
-#                    "title": "Должность",
-#                    "titleStyle": {
-#                        "fontColor": "000000",
-#                        "bgColor": "hhhhhh",
-#                        "border": "000000"
-#                    },
-#                    "valueStyle": {
-#                        "fontColor": "hhhhhh",
-#                        "bgColor": "000000",
-#                        "border": "000000"
-#                    }
-#                },
-#                {
-#                    "attribute": "fullName",
-#                    "title": "ФИО",
-#                    "titleStyle": {
-#                        "border": "000000"
-#                    }
-#                },
-#                {
-#                    "attribute": "phone",
-#                    "title": "Телефон"
-#                },
-#                {
-#                    "attribute": "createdAt.date",
-#                    "title": "Дата создания"
-#                }
-#            ]
-#        }
-#    }
-#  }
-#]'
+#}'
 POST http://localhost:8090/generate-excel
 Cookie: _csrf=8pXGJEDKNGt3yIxatT7SBIR8PcN8Dyoi
 Content-Type: application/json
 
-[
-  {
-    "title": "Первая страница",
-    "table": {
-      "A1": {
-        "value": "Таблица"
-      },
-      "C2": {
-        "value": "Описание",
-        "valueStyle": {
-          "font": {
-            "color": "ffffff"
-          },
-          "bgColor": "000000"
-        },
-        "mergeColumn": 2
-      },
-      "A5": {
-        "apiConfig": {
-          "method": "POST",
-          "url": "http://localhost/admin/products/list",
-          "token": "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJhcGkucHJvZGF2YXkubG9jYWxob3N0IiwiaWF0IjoiMTc0MjU2MDgyMCIsIm5iZiI6IjE3NDI1NjA4MjAiLCJkYXRhIjp7ImlkIjoxLCJmdWxsTmFtZSI6Ilx1MDQxMFx1MDQzNFx1MDQzY1x1MDQzOFx1MDQzZFx1MDQzOFx1MDQ0MVx1MDQ0Mlx1MDQ0MFx1MDQzMFx1MDQ0Mlx1MDQzZVx1MDQ0MCA0MzIiLCJwaG9uZSI6IjAwMDAwMDAwMDAiLCJlbWFpbCI6ImFkbWluQHByb2RhdmF5Lm1hcmtldCIsImlzQWN0aXZlIjp0cnVlLCJjcmVhdGVkQXQiOiIyMDIzLTAyLTE2IDE5OjMyOjQzKzAzIiwicmVmZXJlciI6bnVsbCwidXRtIjpudWxsLCJyZWNvdmVyeUF0dGVtcHRzIjowLCJzaWduSW5BdHRlbXB0cyI6MCwiYmxvY2tlZFVudGlsIjpudWxsLCJpc0Jsb2NrZWQiOmZhbHNlLCJtYW5hZ2VtZW50RGlyZWN0aW9uSWQiOm51bGwsImF1dGhUeXBlIjoicGFzc3dvcmQifX0.Cl6ZP0kGft5zrAa3f30n1zD-VQpSKkJUe91CkkgO44w",
-          "responseStructMap": {
-            "page": "currPage",
-            "totalPages": "pages",
-            "limit": "limit"
-          }
-        },
-        "fieldMap": [
-          {
-            "attribute": "title",
-            "title": "Заголовок",
-            "titleStyle": {
-              "font": {
-                "color": "ee3c3c"
-              },
-              "bgColor": "3cee58",
-              "border": "000000"
-            },
-            "valueStyle": {
-              "font": {
-                "color": "bc0000"
-              },
-              "bgColor": "000000",
-              "border": "000000"
+{
+    "structure": [
+        {
+            "title": "Первая страница",
+            "table": {
+                "A1": {
+                    "value": "Таблица"
+                },
+                "C2": {
+                    "value": "Описание",
+                    "valueStyle": {
+                        "font":{
+                            "color": "ffffff"
+                        },
+                        "bgColor": "000000"
+
+                    },
+                    "mergeColumn": 2
+                },
+                "A5": {
+                    "apiConfig" : {
+                        "method": "POST",
+                        "url": "http://localhost/admin/products/list",
+                        "token": "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJhcGkucHJvZGF2YXkubG9jYWxob3N0IiwiaWF0IjoiMTc0MjU2MDgyMCIsIm5iZiI6IjE3NDI1NjA4MjAiLCJkYXRhIjp7ImlkIjoxLCJmdWxsTmFtZSI6Ilx1MDQxMFx1MDQzNFx1MDQzY1x1MDQzOFx1MDQzZFx1MDQzOFx1MDQ0MVx1MDQ0Mlx1MDQ0MFx1MDQzMFx1MDQ0Mlx1MDQzZVx1MDQ0MCA0MzIiLCJwaG9uZSI6IjAwMDAwMDAwMDAiLCJlbWFpbCI6ImFkbWluQHByb2RhdmF5Lm1hcmtldCIsImlzQWN0aXZlIjp0cnVlLCJjcmVhdGVkQXQiOiIyMDIzLTAyLTE2IDE5OjMyOjQzKzAzIiwicmVmZXJlciI6bnVsbCwidXRtIjpudWxsLCJyZWNvdmVyeUF0dGVtcHRzIjowLCJzaWduSW5BdHRlbXB0cyI6MCwiYmxvY2tlZFVudGlsIjpudWxsLCJpc0Jsb2NrZWQiOmZhbHNlLCJtYW5hZ2VtZW50RGlyZWN0aW9uSWQiOm51bGwsImF1dGhUeXBlIjoicGFzc3dvcmQifX0.Cl6ZP0kGft5zrAa3f30n1zD-VQpSKkJUe91CkkgO44w",
+                        "responseStructMap": {
+                            "page": "currPage",
+                            "totalPages": "pages",
+                            "limit": "limit"
+                        }
+                    },
+                    "fieldMap": [
+                        {
+                            "attribute": "title",
+                            "title": "Заголовок",
+                            "titleStyle": {
+                                "font":{
+                                    "color": "ee3c3c"
+                                },
+                                "bgColor": "3cee58",
+                                "border": "000000"
+                            },
+                            "valueStyle": {
+                                "font":{
+                                    "color": "bc0000"
+                                },
+                                "bgColor": "000000",
+                                "border": "000000"
+                            }
+                        },
+                        {
+                            "title": "Кастомное поле со значением по умолчанию",
+                            "value": "Тут значение (ДА)"
+                        },
+                        {
+                            "attribute": "sku",
+                            "title": "СКУ",
+                            "titleStyle": {
+                                "border": "000000"
+                            }
+                        },
+                        {
+                            "attribute": "price",
+                            "title": "Цена"
+                        },
+                        {
+                            "attribute": "description",
+                            "title": "Описание"
+                        },
+                        {
+                            "attribute": "isActive",
+                            "title": "Активен"
+                        },
+                        {
+                            "attribute": "createdAt",
+                            "title": "Создан"
+                        },
+                        {
+                            "attribute": "merchant.title",
+                            "title": "Название мерчанта"
+                        }
+                    ]
+                }
             }
-          },
-          {
-            "title": "Кастомное поле со значением по умолчанию",
-            "value": "Тут значение (ДА)"
-          },
-          {
-            "attribute": "sku",
-            "title": "СКУ",
-            "titleStyle": {
-              "border": "000000"
+        },
+        {
+            "title": "Лист продуктов",
+            "table": {
+                "A1": {
+                    "apiConfig" : {
+                        "method": "POST",
+                        "url": "http://localhost/admin/products/list",
+                        "token": "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJhcGkucHJvZGF2YXkubG9jYWxob3N0IiwiaWF0IjoiMTc0MjU2MDgyMCIsIm5iZiI6IjE3NDI1NjA4MjAiLCJkYXRhIjp7ImlkIjoxLCJmdWxsTmFtZSI6Ilx1MDQxMFx1MDQzNFx1MDQzY1x1MDQzOFx1MDQzZFx1MDQzOFx1MDQ0MVx1MDQ0Mlx1MDQ0MFx1MDQzMFx1MDQ0Mlx1MDQzZVx1MDQ0MCA0MzIiLCJwaG9uZSI6IjAwMDAwMDAwMDAiLCJlbWFpbCI6ImFkbWluQHByb2RhdmF5Lm1hcmtldCIsImlzQWN0aXZlIjp0cnVlLCJjcmVhdGVkQXQiOiIyMDIzLTAyLTE2IDE5OjMyOjQzKzAzIiwicmVmZXJlciI6bnVsbCwidXRtIjpudWxsLCJyZWNvdmVyeUF0dGVtcHRzIjowLCJzaWduSW5BdHRlbXB0cyI6MCwiYmxvY2tlZFVudGlsIjpudWxsLCJpc0Jsb2NrZWQiOmZhbHNlLCJtYW5hZ2VtZW50RGlyZWN0aW9uSWQiOm51bGwsImF1dGhUeXBlIjoicGFzc3dvcmQifX0.Cl6ZP0kGft5zrAa3f30n1zD-VQpSKkJUe91CkkgO44w",
+                        "responseStructMap": {
+                            "page": "currPage",
+                            "totalPages": "pages",
+                            "limit": "limit"
+                        }
+                    },
+                    "fieldMap": [
+                        {
+                            "attribute": "title",
+                            "title": "Заголовок",
+                            "titleStyle": {
+                                "font":{
+                                    "color": "ee3c3c"
+                                },
+                                "bgColor": "3cee58",
+                                "border": "000000"
+                            },
+                            "valueStyle": {
+                                "font":{
+                                    "color": "bc0000"
+                                },
+                                "bgColor": "000000",
+                                "border": "000000"
+                            }
+                        },
+                        {
+                            "title": "Кастомное поле со значением по умолчанию",
+                            "value": "Тут значение (ДА)"
+                        },
+                        {
+                            "attribute": "sku",
+                            "title": "СКУ",
+                            "titleStyle": {
+                                "border": "000000"
+                            }
+                        },
+                        {
+                            "attribute": "price",
+                            "title": "Цена"
+                        },
+                        {
+                            "attribute": "description",
+                            "title": "Описание"
+                        },
+                        {
+                            "attribute": "isActive",
+                            "title": "Активен"
+                        },
+                        {
+                            "attribute": "createdAt",
+                            "title": "Создан"
+                        },
+                        {
+                            "attribute": "merchant.title",
+                            "title": "Название мерчанта"
+                        }
+                    ]
+                }
             }
-          },
-          {
-            "attribute": "price",
-            "title": "Цена"
-          },
-          {
-            "attribute": "description",
-            "title": "Описание"
-          },
-          {
-            "attribute": "isActive",
-            "title": "Активен"
-          },
-          {
-            "attribute": "createdAt",
-            "title": "Создан"
-          },
-          {
-            "attribute": "merchant.title",
-            "title": "Название мерчанта"
-          }
-        ]
-      }
+        },
+        {
+            "title": "merchant-contacts",
+            "table": {
+                "A1": {
+                    "apiConfig": {
+                        "url": "http://localhost/v1/admin/merchant-contacts",
+                        "token": "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJhcGkucHJvZGF2YXkubG9jYWxob3N0IiwiaWF0IjoiMTc0MjU2MDgyMCIsIm5iZiI6IjE3NDI1NjA4MjAiLCJkYXRhIjp7ImlkIjoxLCJmdWxsTmFtZSI6Ilx1MDQxMFx1MDQzNFx1MDQzY1x1MDQzOFx1MDQzZFx1MDQzOFx1MDQ0MVx1MDQ0Mlx1MDQ0MFx1MDQzMFx1MDQ0Mlx1MDQzZVx1MDQ0MCA0MzIiLCJwaG9uZSI6IjAwMDAwMDAwMDAiLCJlbWFpbCI6ImFkbWluQHByb2RhdmF5Lm1hcmtldCIsImlzQWN0aXZlIjp0cnVlLCJjcmVhdGVkQXQiOiIyMDIzLTAyLTE2IDE5OjMyOjQzKzAzIiwicmVmZXJlciI6bnVsbCwidXRtIjpudWxsLCJyZWNvdmVyeUF0dGVtcHRzIjowLCJzaWduSW5BdHRlbXB0cyI6MCwiYmxvY2tlZFVudGlsIjpudWxsLCJpc0Jsb2NrZWQiOmZhbHNlLCJtYW5hZ2VtZW50RGlyZWN0aW9uSWQiOm51bGwsImF1dGhUeXBlIjoicGFzc3dvcmQifX0.Cl6ZP0kGft5zrAa3f30n1zD-VQpSKkJUe91CkkgO44w"
+                    },
+                    "fieldMap": [
+                        {
+                            "attribute": "post",
+                            "title": "Должность",
+                            "titleStyle": {
+                                "fontColor": "000000",
+                                "bgColor": "hhhhhh",
+                                "border": "000000"
+                            },
+                            "valueStyle": {
+                                "fontColor": "hhhhhh",
+                                "bgColor": "000000",
+                                "border": "000000"
+                            }
+                        },
+                        {
+                            "attribute": "fullName",
+                            "title": "ФИО",
+                            "titleStyle": {
+                                "border": "000000"
+                            }
+                        },
+                        {
+                            "attribute": "phone",
+                            "title": "Телефон"
+                        },
+                        {
+                            "attribute": "createdAt.date",
+                            "title": "Дата создания"
+                        }
+                    ]
+                }
+            }
+        }
+    ],
+    "save": {
+        "googleDrive": {
+            "permissions": {
+                "email@gmail.com": "reader"
+            }
+        },
+        "local": true
     }
-  },
-  {
-    "title": "Лист продуктов",
-    "table": {
-      "A1": {
-        "apiConfig": {
-          "method": "POST",
-          "url": "http://localhost/admin/products/list",
-          "token": "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJhcGkucHJvZGF2YXkubG9jYWxob3N0IiwiaWF0IjoiMTc0MjU2MDgyMCIsIm5iZiI6IjE3NDI1NjA4MjAiLCJkYXRhIjp7ImlkIjoxLCJmdWxsTmFtZSI6Ilx1MDQxMFx1MDQzNFx1MDQzY1x1MDQzOFx1MDQzZFx1MDQzOFx1MDQ0MVx1MDQ0Mlx1MDQ0MFx1MDQzMFx1MDQ0Mlx1MDQzZVx1MDQ0MCA0MzIiLCJwaG9uZSI6IjAwMDAwMDAwMDAiLCJlbWFpbCI6ImFkbWluQHByb2RhdmF5Lm1hcmtldCIsImlzQWN0aXZlIjp0cnVlLCJjcmVhdGVkQXQiOiIyMDIzLTAyLTE2IDE5OjMyOjQzKzAzIiwicmVmZXJlciI6bnVsbCwidXRtIjpudWxsLCJyZWNvdmVyeUF0dGVtcHRzIjowLCJzaWduSW5BdHRlbXB0cyI6MCwiYmxvY2tlZFVudGlsIjpudWxsLCJpc0Jsb2NrZWQiOmZhbHNlLCJtYW5hZ2VtZW50RGlyZWN0aW9uSWQiOm51bGwsImF1dGhUeXBlIjoicGFzc3dvcmQifX0.Cl6ZP0kGft5zrAa3f30n1zD-VQpSKkJUe91CkkgO44w",
-          "responseStructMap": {
-            "page": "currPage",
-            "totalPages": "pages",
-            "limit": "limit"
-          }
-        },
-        "fieldMap": [
-          {
-            "attribute": "title",
-            "title": "Заголовок",
-            "titleStyle": {
-              "font": {
-                "color": "ee3c3c"
-              },
-              "bgColor": "3cee58",
-              "border": "000000"
-            },
-            "valueStyle": {
-              "font": {
-                "color": "bc0000"
-              },
-              "bgColor": "000000",
-              "border": "000000"
-            }
-          },
-          {
-            "title": "Кастомное поле со значением по умолчанию",
-            "value": "Тут значение (ДА)"
-          },
-          {
-            "attribute": "sku",
-            "title": "СКУ",
-            "titleStyle": {
-              "border": "000000"
-            }
-          },
-          {
-            "attribute": "price",
-            "title": "Цена"
-          },
-          {
-            "attribute": "description",
-            "title": "Описание"
-          },
-          {
-            "attribute": "isActive",
-            "title": "Активен"
-          },
-          {
-            "attribute": "createdAt",
-            "title": "Создан"
-          },
-          {
-            "attribute": "merchant.title",
-            "title": "Название мерчанта"
-          }
-        ]
-      }
-    }
-  },
-  {
-    "title": "merchant-contacts",
-    "table": {
-      "A1": {
-        "apiConfig": {
-          "url": "http://localhost/v1/admin/merchant-contacts",
-          "token": "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJhcGkucHJvZGF2YXkubG9jYWxob3N0IiwiaWF0IjoiMTc0MjU2MDgyMCIsIm5iZiI6IjE3NDI1NjA4MjAiLCJkYXRhIjp7ImlkIjoxLCJmdWxsTmFtZSI6Ilx1MDQxMFx1MDQzNFx1MDQzY1x1MDQzOFx1MDQzZFx1MDQzOFx1MDQ0MVx1MDQ0Mlx1MDQ0MFx1MDQzMFx1MDQ0Mlx1MDQzZVx1MDQ0MCA0MzIiLCJwaG9uZSI6IjAwMDAwMDAwMDAiLCJlbWFpbCI6ImFkbWluQHByb2RhdmF5Lm1hcmtldCIsImlzQWN0aXZlIjp0cnVlLCJjcmVhdGVkQXQiOiIyMDIzLTAyLTE2IDE5OjMyOjQzKzAzIiwicmVmZXJlciI6bnVsbCwidXRtIjpudWxsLCJyZWNvdmVyeUF0dGVtcHRzIjowLCJzaWduSW5BdHRlbXB0cyI6MCwiYmxvY2tlZFVudGlsIjpudWxsLCJpc0Jsb2NrZWQiOmZhbHNlLCJtYW5hZ2VtZW50RGlyZWN0aW9uSWQiOm51bGwsImF1dGhUeXBlIjoicGFzc3dvcmQifX0.Cl6ZP0kGft5zrAa3f30n1zD-VQpSKkJUe91CkkgO44w"
-        },
-        "fieldMap": [
-          {
-            "attribute": "post",
-            "title": "Должность",
-            "titleStyle": {
-              "fontColor": "000000",
-              "bgColor": "hhhhhh",
-              "border": "000000"
-            },
-            "valueStyle": {
-              "fontColor": "hhhhhh",
-              "bgColor": "000000",
-              "border": "000000"
-            }
-          },
-          {
-            "attribute": "fullName",
-            "title": "ФИО",
-            "titleStyle": {
-              "border": "000000"
-            }
-          },
-          {
-            "attribute": "phone",
-            "title": "Телефон"
-          },
-          {
-            "attribute": "createdAt.date",
-            "title": "Дата создания"
-          }
-        ]
-      }
-    }
-  }
-]
+}
 
 ###
 
