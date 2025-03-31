@@ -6,7 +6,31 @@ import (
 )
 
 // RequestData — главная структура запроса
-type RequestData []Sheet
+type RequestData struct {
+	Structure []Sheet `json:"structure"`
+	Save      Save    `json:"save"`
+}
+
+type Save struct {
+	//PlaceOfConservation string `json:"placeOfConservation"` // local, google
+	GoogleDrive *GoogleDrive `json:"googleDrive,omitempty"`
+	Local       bool         `json:"local"`
+}
+
+type GoogleDrive struct {
+	Permissions *Permissions `json:"permissions"`
+}
+
+type Permissions map[string]string
+
+func (p Permissions) Values() Permissions {
+	if len(p) == 0 {
+		p = map[string]string{
+			"anyone": "reader",
+		}
+	}
+	return p
+}
 
 type Sheet struct {
 	Title string                 `json:"title"`

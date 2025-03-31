@@ -17,7 +17,7 @@ func GenerateExcel(c *gin.Context) {
 		return
 	}
 
-	sheets, err := service.ParseRequestData(c, req)
+	sheets, err := service.ParseRequestData(c, req.Structure)
 	if err != nil {
 		httpStatus := http.StatusInternalServerError
 		errorMessage := fmt.Sprintf("Failed to create file: %s", err)
@@ -32,13 +32,23 @@ func GenerateExcel(c *gin.Context) {
 		return
 	}
 
-	data, fileName, err := excel.GenerateFile(c, sheets)
+	fileBytes, fileName, err := excel.GenerateFile(c, sheets)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err})
+	}
+
+	paths, err := service.Save(fileName, fileBytes, req.Save)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err})
+	}
+
+	if paths != nil {
+		c.JSON(http.StatusOK, paths)
+		return
 	}
 
 	c.Header("Content-Disposition", "attachment; filename="+fileName)
 	c.Header("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 	c.Header("Content-Transfer-Encoding", "binary")
-	c.Data(http.StatusOK, "application/octet-stream", data)
+	c.Data(http.StatusOK, "application/octet-stream", fileBytes)
 }
