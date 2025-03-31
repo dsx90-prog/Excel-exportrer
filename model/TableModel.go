@@ -20,7 +20,7 @@ type FieldMap []FieldTable
 func (f FieldMap) Find(data interface{}) error {
 	keys := make([]string, 0, len(data.([]interface{})))
 	for _, value := range data.([]interface{}) {
-		field, err := new(FieldTable).Find(value)
+		field, err := new(FieldTable).Load(value)
 		if err != nil {
 			return err
 		}
@@ -30,8 +30,8 @@ func (f FieldMap) Find(data interface{}) error {
 	return nil
 }
 
-func (t ApiTable) Find(data interface{}) (BaseFields, error) {
-	find, err := Find(t, data)
+func (t ApiTable) Load(data interface{}) (BaseFields, error) {
+	find, err := Load(t, data)
 	if err != nil {
 		return nil, errors.New(fmt.Sprintf("fieldMap: %s", err.Error()))
 	}

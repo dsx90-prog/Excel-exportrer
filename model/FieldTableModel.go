@@ -17,8 +17,8 @@ func (t FieldTable) Fields() interface{} {
 	return t
 }
 
-func (t FieldTable) Find(data interface{}) (BaseFields, error) {
-	find, err := Find(t, data)
+func (t FieldTable) Load(data interface{}) (BaseFields, error) {
+	find, err := Load(t, data)
 	if err != nil {
 		return nil, errors.New(fmt.Sprintf("field: %s", err.Error()))
 	}

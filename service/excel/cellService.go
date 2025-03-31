@@ -5,11 +5,9 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"excelExporter/model"
-	"fmt"
 	"github.com/xuri/excelize/v2"
 	"log"
 	"strings"
-	"sync"
 )
 
 type CellData struct {
@@ -17,18 +15,14 @@ type CellData struct {
 	cell  string
 }
 
-func getCellIndex(colIndex uint8) string {
-	return fmt.Sprintf("%c1", 'A'+colIndex-1)
-}
-
-func GetCell(sheet Sheet, cell string) *CellData {
+func GetCell(sheet *Sheet, cell string) *CellData {
 	return &CellData{
-		sheet: sheet,
+		sheet: *sheet,
 		cell:  cell,
 	}
 }
 
-func (cell CellData) SetValue(value interface{}) error {
+func (cell *CellData) SetValue(value interface{}) error {
 	err := cell.sheet.file.excel.SetCellValue(cell.sheet.name, cell.cell, value)
 	if err != nil {
 		return err
@@ -36,7 +30,7 @@ func (cell CellData) SetValue(value interface{}) error {
 	return nil
 }
 
-func (cell CellData) SetStyle(styleID int) error {
+func (cell *CellData) SetStyle(styleID int) error {
 	err := cell.sheet.file.excel.SetCellStyle(cell.sheet.name, cell.cell, cell.cell, styleID)
 	if err != nil {
 		return err
@@ -44,7 +38,7 @@ func (cell CellData) SetStyle(styleID int) error {
 	return nil
 }
 
-func (cell CellData) SetData(value interface{}, params model.StyleParams) error {
+func (cell *CellData) SetData(value interface{}, params model.StyleParams) error {
 	err := cell.SetValue(value)
 	if err != nil {
 		return err
@@ -77,8 +71,6 @@ func ExtractNestedField(data map[string]interface{}, path string) (interface{}, 
 	return current, true
 }
 
-var styleHashes sync.Map // потокобезопасное хранилище стилей
-
 // hashStruct хеширует структуру
 func hashStruct(data interface{}) (string, error) {
 	jsonData, err := json.Marshal(data)
@@ -90,7 +82,7 @@ func hashStruct(data interface{}) (string, error) {
 }
 
 // buildStyle создает стиль для ячейки с кешированием
-func (cell CellData) buildStyle(params model.StyleParams) int {
+func (cell *CellData) buildStyle(params model.StyleParams) int {
 	hashParams, err := hashStruct(params)
 	if err != nil {
 		log.Println("Ошибка сериализации стиля:", err)
@@ -98,7 +90,7 @@ func (cell CellData) buildStyle(params model.StyleParams) int {
 	}
 
 	// Проверка кеша
-	if styleID, ok := styleHashes.Load(hashParams); ok {
+	if styleID, ok := cell.sheet.styleHashes.Load(hashParams); ok {
 		return styleID.(int)
 	}
 
@@ -164,7 +156,7 @@ func (cell CellData) buildStyle(params model.StyleParams) int {
 	}
 
 	// Сохраняем в кеш
-	styleHashes.Store(hashParams, styleID)
+	cell.sheet.styleHashes.Store(hashParams, styleID)
 
 	return styleID
 }

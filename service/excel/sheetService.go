@@ -8,12 +8,14 @@ import (
 	"log"
 	"reflect"
 	"strconv"
+	"sync"
 	"unicode"
 )
 
 type Sheet struct {
-	file *fileService
-	name string
+	file        *fileService
+	styleHashes sync.Map
+	name        string
 }
 
 func NewSheet(file *fileService, name string, idx int) (*Sheet, error) {
@@ -34,7 +36,7 @@ func NewSheet(file *fileService, name string, idx int) (*Sheet, error) {
 	}, nil
 }
 
-func (sheet Sheet) writeSheetData(ctx *gin.Context, request model.Data) {
+func (sheet *Sheet) writeSheetData(ctx *gin.Context, request model.Data) {
 	for cellIdx, cellData := range request {
 		switch mod := cellData.(type) {
 		case model.ApiTable:
@@ -51,7 +53,7 @@ func (sheet Sheet) writeSheetData(ctx *gin.Context, request model.Data) {
 	}
 }
 
-func (sheet Sheet) rangeTable(ctx *gin.Context, startCell string, table model.ApiTable) {
+func (sheet *Sheet) rangeTable(ctx *gin.Context, startCell string, table model.ApiTable) {
 	colSymbol, rowIndex, _ := splitLettersAndNumbers(startCell)
 	colIndex := charToNumber([]rune(colSymbol)[0])
 
@@ -107,7 +109,7 @@ func printStructTags(s interface{}) {
 	}
 }
 
-func (sheet Sheet) rangeColumn(table model.ApiTable, columnKeys []string, row map[string]interface{}, rowIndex int) {
+func (sheet *Sheet) rangeColumn(table model.ApiTable, columnKeys []string, row map[string]interface{}, rowIndex int) {
 	for i, key := range columnKeys {
 		cell := fmt.Sprintf("%c%d", 'A'+i, rowIndex)
 		value, exists := ExtractNestedField(row, key)

@@ -69,7 +69,7 @@ func findAndValidate(data interface{}, pureModel model.BaseFields) (model.BaseFi
 		return nil, fmt.Errorf("model is null")
 	}
 
-	m, err := pureModel.Find(data)
+	m, err := pureModel.Load(data)
 	if err != nil {
 		return nil, InvalidCellDataError(err.Error())
 	}

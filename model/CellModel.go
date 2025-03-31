@@ -23,8 +23,8 @@ func (t Cell) Validation() error {
 	return nil
 }
 
-func (t Cell) Find(data interface{}) (BaseFields, error) {
-	find, err := Find(t, data)
+func (t Cell) Load(data interface{}) (BaseFields, error) {
+	find, err := Load(t, data)
 	if err != nil {
 		return nil, errors.New(fmt.Sprintf("cell: %s", err.Error()))
 	}

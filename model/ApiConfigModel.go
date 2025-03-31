@@ -39,8 +39,8 @@ func (t ApiConfig) Validation() (err error) {
 	return nil
 }
 
-func (t ApiConfig) Find(data interface{}) (BaseFields, error) {
-	find, err := Find(t, data)
+func (t ApiConfig) Load(data interface{}) (BaseFields, error) {
+	find, err := Load(t, data)
 	if err != nil {
 		return nil, errors.New(fmt.Sprintf("cell: %s", err.Error()))
 	}

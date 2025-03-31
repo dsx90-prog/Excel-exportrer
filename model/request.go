@@ -31,7 +31,7 @@ type Validate interface {
 type BaseFields interface {
 	Validate
 	Fields() interface{}
-	Find(data interface{}) (BaseFields, error)
+	Load(data interface{}) (BaseFields, error)
 }
 
 // Функция для проверки структуры на пустоту
@@ -39,7 +39,7 @@ func isEmptyStruct(s interface{}) bool {
 	return reflect.DeepEqual(s, reflect.Zero(reflect.TypeOf(s)).Interface())
 }
 
-func Find(model interface{}, data interface{}) (interface{}, error) {
+func Load(model interface{}, data interface{}) (interface{}, error) {
 	err := mapstructure.Decode(data, &model)
 	if err != nil {
 		return nil, err
