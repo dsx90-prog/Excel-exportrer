@@ -1,6 +1,9 @@
 package model
 
-import "errors"
+import (
+	"errors"
+	"fmt"
+)
 
 type Cell struct {
 	Value       string      `json:"value"`
@@ -15,7 +18,15 @@ func (t Cell) Fields() interface{} {
 func (t Cell) Validation() error {
 	err := t.ValueStyle.Validation()
 	if err != nil {
-		return errors.New("valueStyle: " + err.Error())
+		return errors.New(fmt.Sprintf("valueStyle: %s", err.Error()))
 	}
 	return nil
+}
+
+func (t Cell) Find(data interface{}) (BaseFields, error) {
+	find, err := Find(t, data)
+	if err != nil {
+		return nil, errors.New(fmt.Sprintf("cell: %s", err.Error()))
+	}
+	return find.(Cell), nil
 }

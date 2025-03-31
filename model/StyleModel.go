@@ -51,7 +51,3 @@ func (t *StyleParams) Validation() (err error) {
 
 	return nil
 }
-
-func (t *StyleParams) IsEmptyStruct() bool {
-	return isEmptyStruct(t)
-}

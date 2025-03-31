@@ -2,8 +2,8 @@ package handler
 
 import (
 	"excelExporter/model"
+	"excelExporter/service"
 	"excelExporter/service/excel"
-	"excelExporter/service/parser"
 	"fmt"
 	"github.com/gin-gonic/gin"
 	"net/http"
@@ -17,26 +17,24 @@ func GenerateExcel(c *gin.Context) {
 		return
 	}
 
-	data, fileName, err := excel.GenerateFile(c, req)
+	sheets, err := service.ParseRequestData(c, req)
 	if err != nil {
+		httpStatus := http.StatusInternalServerError
+		errorMessage := fmt.Sprintf("Failed to create file: %s", err)
+
 		switch err.(type) {
-		case parser.InvalidArgumentError:
-			c.JSON(
-				http.StatusBadRequest,
-				gin.H{"error": err.Error()},
-			)
-		case parser.InvalidCellDataError:
-			c.JSON(
-				http.StatusBadRequest,
-				gin.H{"error": err.Error()},
-			)
-		default:
-			c.JSON(
-				http.StatusInternalServerError,
-				gin.H{"error": fmt.Sprintf("Failed to create file %s", err)},
-			)
+		case service.InvalidArgumentError, service.InvalidCellDataError:
+			httpStatus = http.StatusBadRequest
+			errorMessage = err.Error()
 		}
+
+		c.JSON(httpStatus, gin.H{"error": errorMessage})
 		return
+	}
+
+	data, fileName, err := excel.GenerateFile(c, sheets)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err})
 	}
 
 	c.Header("Content-Disposition", "attachment; filename="+fileName)

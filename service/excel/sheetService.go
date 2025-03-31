@@ -38,21 +38,19 @@ func NewSheet(file *fileService, name string) (*Sheet, error) {
 	}, nil
 }
 
-func (sheet Sheet) rangeSheetData(ctx *gin.Context, request model.Data) {
+func (sheet Sheet) writeSheetData(ctx *gin.Context, request model.Data) {
 	for cellIdx, cellData := range request {
-		switch v := cellData.(type) {
-		//case *model.Table:
-		//	sheet.rangeTable(cellIdx, *v)
-		case *model.ApiTable:
-			sheet.rangeTable(ctx, cellIdx, *v)
-		case *model.Cell:
+		switch mod := cellData.(type) {
+		case model.ApiTable:
+			sheet.rangeTable(ctx, cellIdx, mod)
+		case model.Cell:
 			cell := GetCell(sheet, cellIdx)
-			err := cell.SetData(v.Value, v.ValueStyle)
+			err := cell.SetData(mod.Value, mod.ValueStyle)
 			if err != nil {
 				continue
 			}
 		default:
-			fmt.Println("unknown structure")
+			log.Printf("%s unknown structure: %+v", cellIdx, mod)
 		}
 	}
 }
@@ -64,9 +62,10 @@ func (sheet Sheet) rangeTable(ctx *gin.Context, startCell string, table model.Ap
 	columnKeys := make([]string, 0, len(table.FieldMap))
 
 	// Заполняет шапку каждой колнки таблицы
-	for key, field := range table.FieldMap {
+	for _, field := range table.FieldMap {
 		cell := fmt.Sprintf("%c%d", 'A'+colIndex-1, rowIndex)
-		columnKeys = append(columnKeys, key)
+
+		columnKeys = append(columnKeys, field.Attribute)
 		colIndex++
 
 		err := GetCell(sheet, cell).SetData(field.Title, field.TitleStyle)
@@ -113,15 +112,15 @@ func printStructTags(s interface{}) {
 }
 
 func (sheet Sheet) rangeColumn(table model.ApiTable, columnKeys []string, row map[string]interface{}, rowIndex int) {
-	for colIndexData, key := range columnKeys {
-		cell := fmt.Sprintf("%c%d", 'A'+colIndexData, rowIndex)
+	for i, key := range columnKeys {
+		cell := fmt.Sprintf("%c%d", 'A'+i, rowIndex)
 		value, exists := ExtractNestedField(row, key)
 		if !exists {
-			value = table.FieldMap[key].Value
+			value = table.FieldMap[i].Value
 		}
 		err := GetCell(sheet, cell).SetData(
 			value,
-			table.FieldMap[key].ValueStyle,
+			table.FieldMap[i].ValueStyle,
 		)
 		if err != nil {
 			continue

@@ -2,6 +2,7 @@ package model
 
 import (
 	"errors"
+	"fmt"
 	"net/url"
 	"regexp"
 )
@@ -22,16 +23,28 @@ func (c ApiConfig) Values() ApiConfig {
 	return c
 }
 
+func (c ApiConfig) Fields() interface{} {
+	return c
+}
+
 func (t ApiConfig) Validation() (err error) {
 	if isValidURL(t.Url) == false {
 		return errors.New("invalid url")
 	}
 
-	if t.Method != "" && (t.Method != "GET" && t.Method != "POST") {
+	if t.Method != "" && t.Method != "GET" && t.Method != "POST" {
 		return errors.New("method permissible 'GET' or 'POST'")
 	}
 
 	return nil
+}
+
+func (t ApiConfig) Find(data interface{}) (BaseFields, error) {
+	find, err := Find(t, data)
+	if err != nil {
+		return nil, errors.New(fmt.Sprintf("cell: %s", err.Error()))
+	}
+	return find.(ApiConfig), nil
 }
 
 // isValidURL проверяет, является ли строка корректным URL
