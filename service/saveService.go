@@ -42,7 +42,7 @@ func Save(fileName string, fileBytes []byte, saveData model.Save) (map[string]st
 		if googleDriveErr != nil {
 			return nil, googleDriveErr
 		} else {
-			shareFileErr := googleDrive.ShareFileMultiple(uploadedFileId, reqGoogleDrive.Permissions.Values())
+			shareFileErr := googleDrive.ShareFileMultiple(uploadedFileId, *reqGoogleDrive.Permissions)
 			if shareFileErr != nil {
 				return nil, shareFileErr
 			}

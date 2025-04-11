@@ -4,8 +4,9 @@ import (
 	"excelExporter/model"
 	"excelExporter/service"
 	"excelExporter/service/excel"
-	"fmt"
+	"excelExporter/validators"
 	"github.com/gin-gonic/gin"
+	"github.com/go-playground/validator/v10"
 	"net/http"
 )
 
@@ -13,26 +14,21 @@ import (
 func GenerateExcel(c *gin.Context) {
 	var req model.RequestData
 	if err := c.ShouldBindJSON(&req); err != nil {
+		if validationErrors, ok := err.(validator.ValidationErrors); ok {
+			errorsMap := make(map[string]string)
+			for _, fieldErr := range validationErrors {
+				path := validators.ResolveJSONPath(fieldErr.StructNamespace(), req)
+				errorsMap[path] = validators.CustomErrorMessage(fieldErr)
+			}
+
+			c.JSON(http.StatusBadRequest, gin.H{"errors": errorsMap})
+			return
+		}
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 
-	sheets, err := service.ParseRequestData(c, req.Structure)
-	if err != nil {
-		httpStatus := http.StatusInternalServerError
-		errorMessage := fmt.Sprintf("Failed to create file: %s", err)
-
-		switch err.(type) {
-		case service.InvalidArgumentError, service.InvalidCellDataError:
-			httpStatus = http.StatusBadRequest
-			errorMessage = err.Error()
-		}
-
-		c.JSON(httpStatus, gin.H{"error": errorMessage})
-		return
-	}
-
-	fileBytes, fileName, err := excel.GenerateFile(c, sheets)
+	fileBytes, fileName, err := excel.GenerateFile(c, req.Structure)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err})
 	}
@@ -43,7 +39,7 @@ func GenerateExcel(c *gin.Context) {
 	}
 
 	if paths != nil {
-		c.JSON(http.StatusOK, paths)
+		c.JSON(http.StatusOK, gin.H{"paths": paths})
 		return
 	}
 

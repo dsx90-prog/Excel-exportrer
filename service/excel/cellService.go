@@ -38,16 +38,18 @@ func (cell *CellData) SetStyle(styleID int) error {
 	return nil
 }
 
-func (cell *CellData) SetData(value interface{}, params model.StyleParams) error {
+func (cell *CellData) SetData(value interface{}, styles *model.Style) error {
 	err := cell.SetValue(value)
 	if err != nil {
 		return err
 	}
 
-	// Применение стилей, если есть
-	err = cell.SetStyle(cell.buildStyle(params))
-	if err != nil {
-		return err
+	if styles != nil {
+		// Применение стилей, если есть
+		err = cell.SetStyle(cell.buildStyle(*styles))
+		if err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -73,6 +75,7 @@ func ExtractNestedField(data map[string]interface{}, path string) (interface{}, 
 
 // hashStruct хеширует структуру
 func hashStruct(data interface{}) (string, error) {
+	log.Println("hashStruct: ", data)
 	jsonData, err := json.Marshal(data)
 	if err != nil {
 		return "", err
@@ -82,7 +85,7 @@ func hashStruct(data interface{}) (string, error) {
 }
 
 // buildStyle создает стиль для ячейки с кешированием
-func (cell *CellData) buildStyle(params model.StyleParams) int {
+func (cell *CellData) buildStyle(params model.Style) int {
 	hashParams, err := hashStruct(params)
 	if err != nil {
 		log.Println("Ошибка сериализации стиля:", err)
@@ -101,7 +104,7 @@ func (cell *CellData) buildStyle(params model.StyleParams) int {
 	if params.Font != nil {
 		font := params.Font
 		style.Font = &excelize.Font{
-			Color:     font.Color,
+			Color:     *font.Color,
 			Underline: font.Underline,
 			Size:      font.Size,
 			Bold:      font.Bold,

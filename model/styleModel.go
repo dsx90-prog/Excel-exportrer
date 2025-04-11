@@ -1,15 +1,27 @@
 package model
 
-type StyleParams struct {
+import (
+	"excelExporter/validators"
+	"github.com/gin-gonic/gin/binding"
+	"github.com/go-playground/validator/v10"
+)
+
+func init() {
+	if v, ok := binding.Validator.Engine().(*validator.Validate); ok {
+		v.RegisterValidation("hexColor", validators.HexColorValidator)
+	}
+}
+
+type Style struct {
 	Font      *Font      `json:"font,omitempty"` // шрифт
 	Alignment *Alignment `json:"alignment,omitempty"`
 
-	BgColor       string  `json:"bgColor,omitempty"` // Фон ячейки
+	BgColor       string  `json:"bgColor,omitempty" binding:"hexColor"` // Фон ячейки
 	Width         float64 `json:"width,omitempty"`
 	Height        float64 `json:"height,omitempty"`
-	Align         string  `json:"align,omitempty"`         // Выравнивание текста
-	VerticalAlign string  `json:"verticalAlign,omitempty"` // Выравнивание текста
-	BorderColor   string  `json:"borderColor,omitempty"`   // Границы
+	Align         string  `json:"align,omitempty"`                          // Выравнивание текста
+	VerticalAlign string  `json:"verticalAlign,omitempty"`                  // Выравнивание текста
+	BorderColor   string  `json:"borderColor,omitempty" binding:"hexColor"` // Границы
 }
 
 type Font struct {
@@ -19,7 +31,7 @@ type Font struct {
 	Family       string  `json:"family,omitempty"`
 	Size         float64 `json:"size,omitempty"`
 	Strike       bool    `json:"strike,omitempty"`
-	Color        string  `json:"color,omitempty"`
+	Color        *string `json:"color,omitempty" binding:"hexColor"`
 	ColorIndexed int     `json:"colorIndexed,omitempty"`
 	ColorTheme   *int    `json:"colorTheme,omitempty"`
 	ColorTint    float64 `json:"colorTint,omitempty"`
@@ -37,17 +49,4 @@ type Alignment struct {
 	TextRotation    int    `json:"textRotation,omitempty"`
 	Vertical        string `json:"vertical,omitempty"`
 	WrapText        bool   `json:"wrapText,omitempty"`
-}
-
-func (t *StyleParams) Validation() (err error) {
-	//re := regexp.MustCompile(`^#?[0-9A-Fa-f]{6}$`)
-	//if t.FontColor != "" && re.MatchString(t.FontColor) == false {
-	//	return errors.New(fmt.Sprintf("fontColor: %s", t.FontColor))
-	//}
-	//
-	//if t.BgColor != "" && re.MatchString(t.BgColor) == false {
-	//	return errors.New(fmt.Sprintf("bgColor: %s", t.FontColor))
-	//}
-
-	return nil
 }

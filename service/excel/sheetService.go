@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"github.com/gin-gonic/gin"
 	"log"
-	"reflect"
 	"strconv"
 	"sync"
 	"unicode"
@@ -36,24 +35,21 @@ func NewSheet(file *fileService, name string, idx int) (*Sheet, error) {
 	}, nil
 }
 
-func (sheet *Sheet) writeSheetData(ctx *gin.Context, request model.Data) {
+func (sheet *Sheet) writeSheetData(ctx *gin.Context, request map[string]model.Cell) {
 	for cellIdx, cellData := range request {
-		switch mod := cellData.(type) {
-		case model.ApiTable:
-			sheet.rangeTable(ctx, cellIdx, mod)
-		case model.Cell:
+		if cellData.FieldMap != nil {
+			sheet.rangeTable(ctx, cellIdx, cellData)
+		} else {
 			cell := GetCell(sheet, cellIdx)
-			err := cell.SetData(mod.Value, mod.ValueStyle)
+			err := cell.SetData(*cellData.Value, cellData.ValueStyle)
 			if err != nil {
 				continue
 			}
-		default:
-			log.Printf("%s unknown structure: %+v", cellIdx, mod)
 		}
 	}
 }
 
-func (sheet *Sheet) rangeTable(ctx *gin.Context, startCell string, table model.ApiTable) {
+func (sheet *Sheet) rangeTable(ctx *gin.Context, startCell string, table model.Cell) {
 	colSymbol, rowIndex, _ := splitLettersAndNumbers(startCell)
 	colIndex := charToNumber([]rune(colSymbol)[0])
 
@@ -61,9 +57,12 @@ func (sheet *Sheet) rangeTable(ctx *gin.Context, startCell string, table model.A
 
 	// Заполняет шапку каждой колнки таблицы
 	for _, field := range table.FieldMap {
+		if field.Attribute == nil {
+			continue
+		}
 		cell := fmt.Sprintf("%c%d", 'A'+colIndex-1, rowIndex)
 
-		columnKeys = append(columnKeys, field.Attribute)
+		columnKeys = append(columnKeys, *field.Attribute)
 		colIndex++
 
 		err := GetCell(sheet, cell).SetData(field.Title, field.TitleStyle)
@@ -82,34 +81,21 @@ func (sheet *Sheet) rangeTable(ctx *gin.Context, startCell string, table model.A
 	}
 
 	// Записать занные из API
-	if url := table.ApiConfig.Url; url != "" {
-		var apiResponse api.APIResponse
+	if table.APIConfig != nil {
+		apiConfig := *table.APIConfig
+		if url := apiConfig.Url; url != "" {
+			var apiResponse api.APIResponse
 
-		err := writeDataFromApi(ctx, table.ApiConfig.Values(), recordDataFunc, apiResponse)
-		if err != nil {
-			log.Printf("write data from Api error: %v", err)
+			err := writeDataFromApi(ctx, apiConfig, recordDataFunc, apiResponse)
+			if err != nil {
+				log.Printf("write data from Api error: %v", err)
+			}
 		}
 	}
+
 }
 
-func printStructTags(s interface{}) {
-	t := reflect.TypeOf(s)
-
-	// Если это указатель, разыменовываем его
-	if t.Kind() == reflect.Ptr {
-		t = t.Elem()
-	}
-
-	// Проходим по полям структуры
-	for i := 0; i < t.NumField(); i++ {
-		field := t.Field(i)
-		jsonTag := field.Tag.Get("json") // Получаем тег "json"
-
-		fmt.Printf("Поле: %s, Тип: %s, JSON тег: %s\n", field.Name, field.Type, jsonTag)
-	}
-}
-
-func (sheet *Sheet) rangeColumn(table model.ApiTable, columnKeys []string, row map[string]interface{}, rowIndex int) {
+func (sheet *Sheet) rangeColumn(table model.Cell, columnKeys []string, row map[string]interface{}, rowIndex int) {
 	for i, key := range columnKeys {
 		cell := fmt.Sprintf("%c%d", 'A'+i, rowIndex)
 		value, exists := ExtractNestedField(row, key)

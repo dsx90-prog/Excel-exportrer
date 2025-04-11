@@ -2,6 +2,7 @@ package google
 
 import (
 	"context"
+	"excelExporter/validators"
 	"fmt"
 	"golang.org/x/oauth2/google"
 	"google.golang.org/api/drive/v3"
@@ -28,14 +29,14 @@ func (s GoogleSave) Save() (uploadedFileId string, err error) {
 		return "", err
 	}
 
-	file, err := os.Open(l.filePath)
+	file, err := os.Open(s.filePath)
 	if err != nil {
 		return "", fmt.Errorf("Ошибка открытия файла: %v", err)
 	}
 	defer file.Close()
 
 	driveFile := &drive.File{
-		Name:     l.fileName,
+		Name:     s.fileName,
 		MimeType: "application/vnd.google-apps.spreadsheet", // Конвертируем в Google Таблицы
 	}
 
@@ -50,7 +51,7 @@ func (s GoogleSave) Save() (uploadedFileId string, err error) {
 	return uploadedFile.Id, nil
 }
 
-func (s GoogleSave) ShareFileMultiple(uploadedFileId string, users map[string]string) error {
+func (s GoogleSave) ShareFileMultiple(uploadedFileId string, users validators.Permissions) error {
 	service, err := s.getService()
 	if err != nil {
 		return err
@@ -58,9 +59,15 @@ func (s GoogleSave) ShareFileMultiple(uploadedFileId string, users map[string]st
 
 	for email, role := range users {
 		permission := &drive.Permission{
-			Type:         "user",
-			Role:         role,
-			EmailAddress: email,
+			Type: "anyone",
+			Role: role,
+		}
+		if email != "anyone" {
+			permission = &drive.Permission{
+				Type:         "user",
+				Role:         role,
+				EmailAddress: email,
+			}
 		}
 
 		_, err = service.Permissions.Create(uploadedFileId, permission).Do()
