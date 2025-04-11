@@ -75,7 +75,6 @@ func ExtractNestedField(data map[string]interface{}, path string) (interface{}, 
 
 // hashStruct хеширует структуру
 func hashStruct(data interface{}) (string, error) {
-	log.Println("hashStruct: ", data)
 	jsonData, err := json.Marshal(data)
 	if err != nil {
 		return "", err
