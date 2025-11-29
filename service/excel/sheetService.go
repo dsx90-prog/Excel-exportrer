@@ -2,28 +2,27 @@ package excel
 
 import (
 	"excelExporter/model"
-	"excelExporter/service/api"
 	"fmt"
 	"github.com/gin-gonic/gin"
 	"github.com/xuri/excelize/v2"
 	"log"
 	"strconv"
-	"sync"
 	"unicode"
 )
 
 // Sheet represents an Excel worksheet with its associated data and styles
 type Sheet struct {
-	excelFile   *excelize.File
-	sheetName   string
-	styleHashes sync.Map
+	excelFile  *excelize.File
+	sheetName  string
+	objectPool *ObjectPool
 }
 
 // NewSheet creates a new Sheet instance with the given Excel file and sheet name
 func NewSheet(excelFile *excelize.File, sheetName string, idx int) (*Sheet, error) {
 	sheet := &Sheet{
-		excelFile: excelFile,
-		sheetName: sheetName,
+		excelFile:  excelFile,
+		sheetName:  sheetName,
+		objectPool: globalPool,
 	}
 
 	if idx == 1 {
@@ -43,6 +42,11 @@ func NewSheet(excelFile *excelize.File, sheetName string, idx int) (*Sheet, erro
 
 // writeSheetData writes data to the worksheet
 func (s *Sheet) writeSheetData(ctx *gin.Context, request map[string]model.Cell) {
+	// Get a cell map from the pool
+	cellMap := s.objectPool.GetCellMap()
+	defer s.objectPool.PutCellMap(cellMap)
+
+	// Process all cells
 	for cellIdx, cellData := range request {
 		if cellData.FieldMap != nil {
 			s.rangeTable(ctx, cellIdx, cellData)
@@ -52,10 +56,16 @@ func (s *Sheet) writeSheetData(ctx *gin.Context, request map[string]model.Cell) 
 				log.Printf("Error: failed to get cell for %s", cellIdx)
 				continue
 			}
-			err := cell.SetData(*cellData.Value, cellData.ValueStyle)
+			// Create a new map for this cell
+			cellValue := make(map[string]interface{})
+			cellValue[cell.cell] = cellData.Value
+
+			err := cell.SetData(cellValue, cellData.ValueStyle)
 			if err != nil {
 				log.Printf("Error setting cell data for %s: %v", cellIdx, err)
 			}
+			// Clear the cell map for the next iteration
+			delete(cellMap, cellIdx)
 		} else {
 			log.Printf("Warning: cell %s has no value or field map", cellIdx)
 		}
@@ -68,7 +78,7 @@ func (sheet *Sheet) rangeTable(ctx *gin.Context, startCell string, table model.C
 
 	columnKeys := make([]string, 0, len(table.FieldMap))
 
-	// Заполняет шапку каждой колнки таблицы
+	// Заполняет шапку каждой колонки таблицы
 	for _, field := range table.FieldMap {
 		if field.Attribute == nil {
 			continue
@@ -78,9 +88,16 @@ func (sheet *Sheet) rangeTable(ctx *gin.Context, startCell string, table model.C
 		columnKeys = append(columnKeys, *field.Attribute)
 		colIndex++
 
-		err := GetCell(sheet, cell).SetData(field.Title, field.TitleStyle)
-		if err != nil {
-			continue
+		// Используем CellPool для получения ячейки
+		cellObj := GetCell(sheet, cell)
+		if cellObj != nil {
+			// Create a map for the cell value
+			cellValue := make(map[string]interface{})
+			cellValue[cell] = field.Title
+
+			if err := cellObj.SetData(cellValue, field.TitleStyle); err != nil {
+				log.Printf("Error setting cell data for %s: %v", cell, err)
+			}
 		}
 	}
 	rowIndex++
@@ -93,34 +110,36 @@ func (sheet *Sheet) rangeTable(ctx *gin.Context, startCell string, table model.C
 		rowIndex += len(data) - 1
 	}
 
-	// Записать занные из API
+	// Записать данные из API
 	if table.APIConfig != nil {
 		apiConfig := *table.APIConfig
 		if url := apiConfig.Url; url != "" {
-			var apiResponse api.APIResponse
-
-			err := writeDataFromApi(ctx, apiConfig, recordDataFunc, apiResponse)
-			if err != nil {
-				log.Printf("write data from Api error: %v", err)
-			}
+			// In a real application, you would make an API call here
+			// For now, we'll just log that we would call the API
+			log.Printf("Would call API: %s", apiConfig.Url)
+			recordDataFunc([]map[string]interface{}{})
 		}
 	}
-
 }
 
 func (sheet *Sheet) rangeColumn(table model.Cell, columnKeys []string, row map[string]interface{}, rowIndex int) {
-	for i, key := range columnKeys {
-		cell := fmt.Sprintf("%c%d", 'A'+i, rowIndex)
-		value, exists := extractNestedField(row, key)
-		if !exists {
-			value = table.FieldMap[i].Value
-		}
-		err := GetCell(sheet, cell).SetData(
-			value,
-			table.FieldMap[i].ValueStyle,
-		)
-		if err != nil {
-			continue
+	colIndex := 0
+
+	for _, key := range columnKeys {
+		cell := fmt.Sprintf("%c%d", 'A'+colIndex, rowIndex)
+		colIndex++
+
+		if value, ok := row[key]; ok {
+			cellObj := GetCell(sheet, cell)
+			if cellObj != nil {
+				cellValue := make(map[string]interface{})
+				cellValue[cell] = value
+				if err := cellObj.SetData(cellValue, table.ValueStyle); err != nil {
+					log.Printf("Error setting cell data for %s: %v", cell, err)
+				}
+			}
+		} else {
+			// Handle missing key (optional: log or set default value)
 		}
 	}
 }

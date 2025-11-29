@@ -1,38 +1,65 @@
 package excel
 
 import (
+	"encoding/binary"
 	"excelExporter/model"
 	"fmt"
+	"hash/fnv"
 	"log"
+	"sync"
 )
 
 // CellData represents a cell in an Excel worksheet
 type CellData struct {
-	sheet *Sheet
-	cell  string
+	sheet    *Sheet
+	cell     string
+	valueMap map[string]interface{} // Reused map for setting cell values
 }
 
-// GetCell returns a new CellData instance for the specified sheet and cell
-func GetCell(sheet *Sheet, cell string) *CellData {
-	return &CellData{
-		sheet: sheet,
-		cell:  cell,
+// Reset clears the CellData for reuse
+func (c *CellData) Reset() {
+	c.sheet = nil
+	c.cell = ""
+	// Clear the value map
+	for k := range c.valueMap {
+		delete(c.valueMap, k)
 	}
 }
 
-func (cell *CellData) SetData(value interface{}, styles *model.Style) error {
-	err := cell.SetValue(value)
-	if err != nil {
+// GetCell returns a CellData instance from the pool for the specified sheet and cell
+func GetCell(sheet *Sheet, cell string) *CellData {
+	cellData := CellPool.Get()
+	cellData.sheet = sheet
+	cellData.cell = cell
+	if cellData.valueMap == nil {
+		cellData.valueMap = make(map[string]interface{}, 1)
+	}
+	return cellData
+}
+
+// SetData sets the value and style for the cell
+func (cell *CellData) SetData(values map[string]interface{}, styles *model.Style) error {
+	// Get the value for this specific cell
+	value, ok := values[cell.cell]
+	if !ok {
+		return fmt.Errorf("no value found for cell %s", cell.cell)
+	}
+
+	// Set the cell value
+	if err := cell.SetValue(value); err != nil {
 		return err
 	}
 
+	// Apply styles if provided
 	if styles != nil {
-		// Применение стилей, если есть
-		err = cell.SetStyle(cell.buildStyle(*styles))
-		if err != nil {
-			return err
+		styleID := cell.buildStyle(*styles)
+		if styleID > 0 {
+			if err := cell.SetStyle(styleID); err != nil {
+				return err
+			}
 		}
 	}
+
 	return nil
 }
 
@@ -54,18 +81,32 @@ func (cell *CellData) SetStyle(styleID int) error {
 	return nil
 }
 
+// styleCache глобальный кеш для стилей
+var styleCache = struct {
+	sync.RWMutex
+	m map[uint64]int
+}{
+	m: make(map[uint64]int),
+}
+
 // buildStyle создает стиль для ячейки с кешированием
 func (cell *CellData) buildStyle(params model.Style) int {
-	hashParams, err := hashStruct(params)
+	// Вычисляем хеш параметров стиля
+	hash := fnv.New64a()
+	err := binary.Write(hash, binary.LittleEndian, params)
 	if err != nil {
-		log.Println("Ошибка сериализации стиля:", err)
+		log.Println("Ошибка при хешировании стиля:", err)
 		return 0
 	}
+	key := hash.Sum64()
 
-	// Проверка кеша
-	if styleID, ok := cell.sheet.styleHashes.Load(hashParams); ok {
-		return styleID.(int)
+	// Проверяем кеш
+	styleCache.RLock()
+	if styleID, ok := styleCache.m[key]; ok {
+		styleCache.RUnlock()
+		return styleID
 	}
+	styleCache.RUnlock()
 
 	// Создаем новый стиль
 	style := createStyle(params)
@@ -78,7 +119,9 @@ func (cell *CellData) buildStyle(params model.Style) int {
 	}
 
 	// Сохраняем в кеш
-	cell.sheet.styleHashes.Store(hashParams, styleID)
+	styleCache.Lock()
+	styleCache.m[key] = styleID
+	styleCache.Unlock()
 
 	return styleID
 }

@@ -5,33 +5,54 @@ import (
 	"context"
 	"excelExporter/model"
 	"fmt"
+	"github.com/gin-gonic/gin"
+	"github.com/xuri/excelize/v2"
 	"log"
 	"os"
 	"runtime"
 	"runtime/pprof"
 	"sync"
 	"time"
-
-	"github.com/gin-gonic/gin"
-	"github.com/xuri/excelize/v2"
 )
-
-// bufferPool - пул для переиспользования буферов
-var bufferPool = sync.Pool{
-	New: func() interface{} {
-		return new(bytes.Buffer)
-	},
-}
 
 // worker представляет собой воркер для обработки задач
 type worker struct {
+	id       int
 	taskChan chan *sheetTask
+	done     chan struct{} // Канал для сигнала завершения работы воркера
 }
 
 type sheetTask struct {
 	sheetData model.Sheet
 	index     int
 	errChan   chan error
+}
+
+// pool для переиспользования sheetTask
+var taskPool = sync.Pool{
+	New: func() interface{} {
+		return &sheetTask{
+			errChan: make(chan error, 1), // Буферизованный канал для ошибок
+		}
+	},
+}
+
+// getTask возвращает задачу из пула или создает новую
+func getTask() *sheetTask {
+	task := taskPool.Get().(*sheetTask)
+	// Сбрасываем состояние
+	task.sheetData = model.Sheet{}
+	task.index = 0
+	return task
+}
+
+// putTask возвращает задачу в пул
+func putTask(task *sheetTask) {
+	// Очищаем данные задачи
+	task.sheetData = model.Sheet{}
+	task.index = 0
+	// Не закрываем канал, просто возвращаем в пул
+	taskPool.Put(task)
 }
 
 type excelGenerator struct {
@@ -47,15 +68,12 @@ type excelGenerator struct {
 
 // getBuffer возвращает буфер из пула или создает новый
 func getBuffer() *bytes.Buffer {
-	return bufferPool.Get().(*bytes.Buffer)
+	return BufferPool.Get()
 }
 
 // putBuffer возвращает буфер в пул для повторного использования
 func putBuffer(buf *bytes.Buffer) {
-	if buf != nil {
-		buf.Reset()
-		bufferPool.Put(buf)
-	}
+	BufferPool.Put(buf)
 }
 
 // NewExcelGenerator создает новый генератор Excel с пулом воркеров
@@ -64,9 +82,14 @@ func NewExcelGenerator(workerCount int) *excelGenerator {
 	file := ExcelFilePool.Get()
 	ctx, cancel := context.WithCancel(context.Background())
 
+	// Оптимизация: используем количество воркеров равное количеству CPU
+	if workerCount <= 0 {
+		workerCount = runtime.NumCPU()
+	}
+
 	g := &excelGenerator{
 		file:     file,
-		taskChan: make(chan *sheetTask, 100), // Буферизованный канал для задач
+		taskChan: make(chan *sheetTask, workerCount*2), // Буфер в 2 раза больше количества воркеров
 		workers:  make([]*worker, 0, workerCount),
 		ctx:      ctx,
 		cancel:   cancel,
@@ -76,7 +99,9 @@ func NewExcelGenerator(workerCount int) *excelGenerator {
 	// Запускаем пул воркеров
 	for i := 0; i < workerCount; i++ {
 		w := &worker{
+			id:       i + 1,
 			taskChan: g.taskChan,
+			done:     make(chan struct{}),
 		}
 		g.workers = append(g.workers, w)
 		go w.processTasks(g)
@@ -105,9 +130,15 @@ func (g *excelGenerator) Close() {
 
 // processTasks обрабатывает задачи из очереди
 func (w *worker) processTasks(g *excelGenerator) {
+	defer close(w.done) // Сигнализируем о завершении работы
+
 	// Добавляем воркер в группу ожидания
 	g.wg.Add(1)
 	defer g.wg.Done()
+
+	// Используем тикер для периодического освобождения ресурсов
+	ticker := time.NewTicker(100 * time.Millisecond)
+	defer ticker.Stop()
 
 	for {
 		select {
@@ -127,12 +158,17 @@ func (w *worker) processTasks(g *excelGenerator) {
 			default:
 				// Получатель больше не ожидает результат
 				if err != nil {
-					log.Printf("Предупреждение: не удалось отправить ошибку для листа %s: %v", task.sheetData.Title, err)
+					log.Printf("Worker %d: предупреждение - не удалось отправить ошибку для листа %s: %v",
+						w.id, task.sheetData.Title, err)
 				}
 			}
 
-			// Освобождаем ресурсы задачи
-			task.sheetData.Table = nil
+			// Возвращаем задачу в пул
+			putTask(task)
+
+		case <-ticker.C:
+			// Периодически освобождаем ресурсы
+			runtime.Gosched()
 
 		case <-g.ctx.Done():
 			// Контекст отменен, завершаем работу
@@ -224,11 +260,9 @@ func (g *excelGenerator) generateFileParallel(ctx *gin.Context, sheets []model.S
 		go func(idx int, s model.Sheet) {
 			defer wg.Done()
 
-			task := &sheetTask{
-				sheetData: s,
-				index:     idx,
-				errChan:   make(chan error, 1),
-			}
+			task := getTask()
+			task.sheetData = s
+			task.index = idx
 
 			select {
 			case g.taskChan <- task:
@@ -291,8 +325,9 @@ func (g *excelGenerator) saveToBuffer() ([]byte, string, error) {
 	g.mutex.Lock()
 	defer g.mutex.Unlock()
 
-	buf := getBuffer()
-	defer putBuffer(buf)
+	// Получаем буфер из пула
+	buf := BufferPool.Get()
+	defer BufferPool.Put(buf)
 
 	// Записываем файл напрямую в буфер
 	if err := g.file.Write(buf); err != nil {
