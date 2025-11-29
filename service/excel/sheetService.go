@@ -42,17 +42,22 @@ func NewSheet(excelFile *excelize.File, sheetName string, idx int) (*Sheet, erro
 }
 
 // writeSheetData writes data to the worksheet
-// writeSheetData writes data to the worksheet
 func (s *Sheet) writeSheetData(ctx *gin.Context, request map[string]model.Cell) {
 	for cellIdx, cellData := range request {
 		if cellData.FieldMap != nil {
 			s.rangeTable(ctx, cellIdx, cellData)
 		} else if cellData.Value != nil {
 			cell := GetCell(s, cellIdx)
+			if cell == nil {
+				log.Printf("Error: failed to get cell for %s", cellIdx)
+				continue
+			}
 			err := cell.SetData(*cellData.Value, cellData.ValueStyle)
 			if err != nil {
-				log.Printf("Error setting cell data: %v", err)
+				log.Printf("Error setting cell data for %s: %v", cellIdx, err)
 			}
+		} else {
+			log.Printf("Warning: cell %s has no value or field map", cellIdx)
 		}
 	}
 }

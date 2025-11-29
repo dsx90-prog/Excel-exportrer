@@ -11,7 +11,7 @@ import (
 )
 
 func TestExcelGenerator_GenerateFile(t *testing.T) {
-	generator := excel.NewExcelGenerator()
+	generator := excel.NewExcelGenerator(4) // Use 4 workers for testing
 
 	header1 := "Header 1"
 	header2 := "Header 2"
@@ -36,7 +36,7 @@ func TestExcelGenerator_GenerateFile(t *testing.T) {
 }
 
 func TestExcelGenerator_ConcurrentSheetGeneration(t *testing.T) {
-	generator := excel.NewExcelGenerator()
+	generator := excel.NewExcelGenerator(4) // Use 4 workers for testing
 
 	sheets := make([]model.Sheet, 5)
 	for i := 0; i < 5; i++ {
@@ -68,7 +68,7 @@ func stringPtr(s string) *string {
 }
 
 func TestExcelGenerator_InvalidSheetData(t *testing.T) {
-	generator := excel.NewExcelGenerator()
+	generator := excel.NewExcelGenerator(4) // Use 4 workers for testing
 
 	tests := []struct {
 		name  string

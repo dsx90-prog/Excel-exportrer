@@ -36,8 +36,8 @@ func (a *fileSaverAdapter) Save(fileName string, fileBytes []byte) (map[string]s
 }
 
 func NewExcelHandler() *ExcelHandler {
-	// Initialize dependencies
-	generator := excel.NewExcelGenerator()
+	// Initialize dependencies with 4 workers
+	generator := excel.NewExcelGenerator(4) // Using 4 workers for concurrent processing
 
 	// Initialize file saver with configuration
 	fs := service.NewFileSaver(service.FileSaverConfig{

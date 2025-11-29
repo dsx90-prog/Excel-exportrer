@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/mock"
 
 	"excelExporter/model"
-	service "excelExporter/servic
+	"excelExporter/service"
 	"excelExporter/service/mocks"
 	"excelExporter/validators"
 )
