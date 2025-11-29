@@ -5,45 +5,53 @@ import (
 	"excelExporter/service/api"
 	"fmt"
 	"github.com/gin-gonic/gin"
+	"github.com/xuri/excelize/v2"
 	"log"
 	"strconv"
 	"sync"
 	"unicode"
 )
 
+// Sheet represents an Excel worksheet with its associated data and styles
 type Sheet struct {
-	file        *fileService
+	excelFile   *excelize.File
+	sheetName   string
 	styleHashes sync.Map
-	name        string
 }
 
-func NewSheet(file *fileService, name string, idx int) (*Sheet, error) {
+// NewSheet creates a new Sheet instance with the given Excel file and sheet name
+func NewSheet(excelFile *excelize.File, sheetName string, idx int) (*Sheet, error) {
+	sheet := &Sheet{
+		excelFile: excelFile,
+		sheetName: sheetName,
+	}
+
 	if idx == 1 {
-		err := file.excel.SetSheetName(fmt.Sprintf("Sheet%d", idx), name)
-		if err != nil {
-			return nil, fmt.Errorf("the error of installation of the sheet: %s", err)
+		// For the first sheet, rename the default sheet
+		if err := excelFile.SetSheetName("Sheet1", sheetName); err != nil {
+			return nil, fmt.Errorf("failed to rename default sheet: %w", err)
 		}
 	} else {
-		if _, err := file.excel.NewSheet(name); err != nil {
-			return nil, fmt.Errorf("the error of creating a sheet: %s", err)
+		// For additional sheets, create new ones
+		if _, err := excelFile.NewSheet(sheetName); err != nil {
+			return nil, fmt.Errorf("failed to create new sheet: %w", err)
 		}
 	}
 
-	return &Sheet{
-		file: file,
-		name: name,
-	}, nil
+	return sheet, nil
 }
 
-func (sheet *Sheet) writeSheetData(ctx *gin.Context, request map[string]model.Cell) {
+// writeSheetData writes data to the worksheet
+// writeSheetData writes data to the worksheet
+func (s *Sheet) writeSheetData(ctx *gin.Context, request map[string]model.Cell) {
 	for cellIdx, cellData := range request {
 		if cellData.FieldMap != nil {
-			sheet.rangeTable(ctx, cellIdx, cellData)
-		} else {
-			cell := GetCell(sheet, cellIdx)
+			s.rangeTable(ctx, cellIdx, cellData)
+		} else if cellData.Value != nil {
+			cell := GetCell(s, cellIdx)
 			err := cell.SetData(*cellData.Value, cellData.ValueStyle)
 			if err != nil {
-				continue
+				log.Printf("Error setting cell data: %v", err)
 			}
 		}
 	}
@@ -98,7 +106,7 @@ func (sheet *Sheet) rangeTable(ctx *gin.Context, startCell string, table model.C
 func (sheet *Sheet) rangeColumn(table model.Cell, columnKeys []string, row map[string]interface{}, rowIndex int) {
 	for i, key := range columnKeys {
 		cell := fmt.Sprintf("%c%d", 'A'+i, rowIndex)
-		value, exists := ExtractNestedField(row, key)
+		value, exists := extractNestedField(row, key)
 		if !exists {
 			value = table.FieldMap[i].Value
 		}

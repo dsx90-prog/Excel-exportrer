@@ -30,7 +30,7 @@ func NewRequest(ctx *gin.Context, params model.ApiConfig) *ApiService {
 		ctx:               ctx,
 		url:               params.Url,
 		method:            params.Method,
-		requestStructMap:  params.RequestStructMap.Values(),
+		requestStructMap:  params.RequestStructMap,
 		responseStructMap: params.ResponseStructMap,
 	}
 

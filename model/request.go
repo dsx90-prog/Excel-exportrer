@@ -2,17 +2,19 @@ package model
 
 // RequestData — главная структура запроса
 type RequestData struct {
-	Name      string  `json:"name"`
-	Structure []Sheet `json:"structure" binding:"required,dive"`
-	Save      Save    `json:"save"`
+	Name      string     `json:"name"`
+	Structure []Sheet    `json:"structure" binding:"required,dive"`
+	APIConfig *APIConfig `json:"apiConfig,omitempty"`
+	Save      *Save      `json:"save,omitempty"`
 }
 
+// Sheet Листы
 type Sheet struct {
 	Title string          `json:"title,omitempty" binding:"required"`
 	Table map[string]Cell `json:"table" binding:"required,dive"`
 }
 
-// 🔹 Основная структура ячейки
+// Cell Основная структура ячейки
 type Cell struct {
 	Value       *string    `json:"value,omitempty"`
 	ValueStyle  *Style     `json:"valueStyle,omitempty"`
@@ -21,7 +23,7 @@ type Cell struct {
 	FieldMap    []Field    `json:"fieldMap,omitempty" binding:"dive"`
 }
 
-// 🔹 Поля fieldMap (A5)
+// Field Поля полей организованой таблицы
 type Field struct {
 	Attribute  *string `json:"attribute,omitempty"`
 	Title      string  `json:"title"`
@@ -30,6 +32,7 @@ type Field struct {
 	ValueStyle *Style  `json:"valueStyle,omitempty"`
 }
 
+// Save Параметры сохранения
 type Save struct {
 	GoogleDrive *GoogleDrive `json:"googleDrive,omitempty"`
 	Local       bool         `json:"local"`

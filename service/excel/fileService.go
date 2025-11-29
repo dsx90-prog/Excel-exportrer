@@ -9,20 +9,22 @@ import (
 	"time"
 )
 
+// fileService handles the creation and management of Excel files
 type fileService struct {
 	excel *excelize.File
 	wg    sync.WaitGroup
 }
 
+// GenerateFile creates a new Excel file with the provided sheets
 func GenerateFile(ctx *gin.Context, sheets []model.Sheet) ([]byte, string, error) {
-	f := fileService{
+	f := &fileService{
 		excel: excelize.NewFile(),
 	}
 
 	for i, sheetData := range sheets {
 		err := f.createSheet(ctx, sheetData.Title, sheetData.Table, i+1)
 		if err != nil {
-			return nil, "", err
+			return nil, "", fmt.Errorf("error creating sheet: %w", err)
 		}
 	}
 
@@ -31,10 +33,11 @@ func GenerateFile(ctx *gin.Context, sheets []model.Sheet) ([]byte, string, error
 	return f.createFile()
 }
 
+// createSheet creates a new sheet in the Excel file
 func (f *fileService) createSheet(ctx *gin.Context, sheetName string, sheetData map[string]model.Cell, idx int) error {
-	sheet, err := NewSheet(f, sheetName, idx)
+	sheet, err := NewSheet(f.excel, sheetName, idx)
 	if err != nil {
-		return err
+		return fmt.Errorf("error creating sheet: %w", err)
 	}
 
 	f.wg.Add(1)

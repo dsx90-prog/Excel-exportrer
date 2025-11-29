@@ -1,41 +1,23 @@
 package excel
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
-	"encoding/json"
 	"excelExporter/model"
-	"github.com/xuri/excelize/v2"
+	"fmt"
 	"log"
-	"strings"
 )
 
+// CellData represents a cell in an Excel worksheet
 type CellData struct {
-	sheet Sheet
+	sheet *Sheet
 	cell  string
 }
 
+// GetCell returns a new CellData instance for the specified sheet and cell
 func GetCell(sheet *Sheet, cell string) *CellData {
 	return &CellData{
-		sheet: *sheet,
+		sheet: sheet,
 		cell:  cell,
 	}
-}
-
-func (cell *CellData) SetValue(value interface{}) error {
-	err := cell.sheet.file.excel.SetCellValue(cell.sheet.name, cell.cell, value)
-	if err != nil {
-		return err
-	}
-	return nil
-}
-
-func (cell *CellData) SetStyle(styleID int) error {
-	err := cell.sheet.file.excel.SetCellStyle(cell.sheet.name, cell.cell, cell.cell, styleID)
-	if err != nil {
-		return err
-	}
-	return nil
 }
 
 func (cell *CellData) SetData(value interface{}, styles *model.Style) error {
@@ -54,33 +36,22 @@ func (cell *CellData) SetData(value interface{}, styles *model.Style) error {
 	return nil
 }
 
-// ExtractNestedField рекурсивно извлекает вложенные поля по указанному пути
-func ExtractNestedField(data map[string]interface{}, path string) (interface{}, bool) {
-	keys := strings.Split(path, ".")
-	var current interface{} = data
-
-	for _, key := range keys {
-		if m, ok := current.(map[string]interface{}); ok {
-			if value, exists := m[key]; exists {
-				current = value
-			} else {
-				return nil, false
-			}
-		} else {
-			return nil, false
-		}
+// SetValue sets the value of the cell
+func (cell *CellData) SetValue(value interface{}) error {
+	err := cell.sheet.excelFile.SetCellValue(cell.sheet.sheetName, cell.cell, value)
+	if err != nil {
+		return fmt.Errorf("failed to set cell value: %w", err)
 	}
-	return current, true
+	return nil
 }
 
-// hashStruct хеширует структуру
-func hashStruct(data interface{}) (string, error) {
-	jsonData, err := json.Marshal(data)
+// SetStyle applies the specified style to the cell
+func (cell *CellData) SetStyle(styleID int) error {
+	err := cell.sheet.excelFile.SetCellStyle(cell.sheet.sheetName, cell.cell, cell.cell, styleID)
 	if err != nil {
-		return "", err
+		return fmt.Errorf("failed to set cell style: %w", err)
 	}
-	hash := sha256.Sum256(jsonData)
-	return hex.EncodeToString(hash[:]), nil
+	return nil
 }
 
 // buildStyle создает стиль для ячейки с кешированием
@@ -96,62 +67,11 @@ func (cell *CellData) buildStyle(params model.Style) int {
 		return styleID.(int)
 	}
 
-	style := excelize.Style{}
-
-	isNewStyle := false
-
-	if params.Font != nil {
-		font := params.Font
-		style.Font = &excelize.Font{
-			Color:     *font.Color,
-			Underline: font.Underline,
-			Size:      font.Size,
-			Bold:      font.Bold,
-			Italic:    font.Italic,
-			Strike:    font.Strike,
-		}
-		isNewStyle = true
-	}
-
-	if params.Alignment != nil {
-		alignment := params.Alignment
-		style.Alignment = &excelize.Alignment{
-			Horizontal:      alignment.Horizontal,
-			Indent:          alignment.Indent,
-			JustifyLastLine: alignment.JustifyLastLine,
-			ReadingOrder:    alignment.ReadingOrder,
-			RelativeIndent:  alignment.RelativeIndent,
-			ShrinkToFit:     alignment.ShrinkToFit,
-			TextRotation:    alignment.TextRotation,
-			Vertical:        alignment.Vertical,
-			WrapText:        alignment.WrapText,
-		}
-		isNewStyle = true
-	}
-
-	if params.BorderColor != "" {
-		style.Border = []excelize.Border{
-			{Type: "thin", Color: params.BorderColor},
-		}
-		isNewStyle = true
-	}
-
-	if params.BgColor != "" {
-		style.Fill = excelize.Fill{
-			Pattern: 1,
-			Type:    "pattern",
-			Color:   []string{params.BgColor},
-		}
-		isNewStyle = true
-	}
-
-	// Проверяем, есть ли изменения в стиле
-	if isNewStyle == false {
-		return 0
-	}
+	// Создаем новый стиль
+	style := createStyle(params)
 
 	// Создаем стиль в Excel
-	styleID, err := cell.sheet.file.excel.NewStyle(&style)
+	styleID, err := cell.sheet.excelFile.NewStyle(&style)
 	if err != nil {
 		log.Println("Ошибка при создании стиля:", err)
 		return 0
