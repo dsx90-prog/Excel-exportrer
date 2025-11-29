@@ -56,14 +56,16 @@ func putTask(task *sheetTask) {
 }
 
 type excelGenerator struct {
-	file     *excelize.File
-	wg       sync.WaitGroup
-	mutex    sync.Mutex // Mutex для защиты конкурентного доступа к файлу
-	workers  []*worker
+	file      *excelize.File
+	optimized *OptimizedGenerator
+	fileMutex sync.Mutex
+
 	taskChan chan *sheetTask
+	workers  []*worker
+	wg       sync.WaitGroup
 	ctx      context.Context
 	cancel   context.CancelFunc
-	fromPool bool // Флаг, указывающий, что файл взят из пула
+	fromPool bool // Flag indicating if the file was taken from the pool
 }
 
 // getBuffer возвращает буфер из пула или создает новый
@@ -76,24 +78,24 @@ func putBuffer(buf *bytes.Buffer) {
 	BufferPool.Put(buf)
 }
 
-// NewExcelGenerator создает новый генератор Excel с пулом воркеров
+// NewExcelGenerator creates a new Excel generator with a worker pool
 func NewExcelGenerator(workerCount int) *excelGenerator {
-	// Получаем файл из пула
-	file := ExcelFilePool.Get()
+	// Create optimized generator
+	optimized := NewOptimizedGenerator()
 	ctx, cancel := context.WithCancel(context.Background())
 
-	// Оптимизация: используем количество воркеров равное количеству CPU
+	// Optimize worker count
 	if workerCount <= 0 {
 		workerCount = runtime.NumCPU()
 	}
 
 	g := &excelGenerator{
-		file:     file,
-		taskChan: make(chan *sheetTask, workerCount*2), // Буфер в 2 раза больше количества воркеров
-		workers:  make([]*worker, 0, workerCount),
-		ctx:      ctx,
-		cancel:   cancel,
-		fromPool: true, // Помечаем, что файл взят из пула
+		file:      optimized.file,
+		optimized: optimized,
+		taskChan:  make(chan *sheetTask, workerCount*2),
+		workers:   make([]*worker, 0, workerCount),
+		ctx:       ctx,
+		cancel:    cancel,
 	}
 
 	// Запускаем пул воркеров
@@ -110,22 +112,21 @@ func NewExcelGenerator(workerCount int) *excelGenerator {
 	return g
 }
 
-// Close освобождает ресурсы генератора
-func (g *excelGenerator) Close() {
-	// Отменяем контекст, чтобы остановить все горутины
+// Close releases resources
+func (g *excelGenerator) Close() error {
+	// Cancel context to stop all workers
 	g.cancel()
 
-	// Закрываем канал задач, чтобы завершить воркеры
+	// Wait for all workers to finish
+	for _, w := range g.workers {
+		<-w.done
+	}
+
+	// Close task channel
 	close(g.taskChan)
 
-	// Ожидаем завершения всех воркеров
-	g.wg.Wait()
-
-	// Если файл был взят из пула, возвращаем его обратно
-	if g.fromPool && g.file != nil {
-		// Сбрасываем состояние файла перед возвратом в пул
-		g.file = nil
-	}
+	// Close the optimized generator
+	return g.optimized.Close()
 }
 
 // processTasks обрабатывает задачи из очереди
@@ -322,12 +323,12 @@ func (g *excelGenerator) generateFileParallel(ctx *gin.Context, sheets []model.S
 
 // saveToBuffer сохраняет файл в буфер и возвращает его содержимое
 func (g *excelGenerator) saveToBuffer() ([]byte, string, error) {
-	g.mutex.Lock()
-	defer g.mutex.Unlock()
+	g.fileMutex.Lock()
+	defer g.fileMutex.Unlock()
 
 	// Получаем буфер из пула
-	buf := BufferPool.Get()
-	defer BufferPool.Put(buf)
+	buf := getBuffer()
+	defer putBuffer(buf)
 
 	// Записываем файл напрямую в буфер
 	if err := g.file.Write(buf); err != nil {
@@ -344,8 +345,8 @@ func (g *excelGenerator) saveToBuffer() ([]byte, string, error) {
 
 // createSheet создает новый лист в книге Excel
 func (g *excelGenerator) createSheet(ctx *gin.Context, sheetName string, sheetData map[string]model.Cell, idx int) error {
-	g.mutex.Lock()
-	defer g.mutex.Unlock()
+	g.fileMutex.Lock()
+	defer g.fileMutex.Unlock()
 
 	// Проверяем, существует ли лист с таким именем
 	sheetExists := false
