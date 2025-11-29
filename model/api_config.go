@@ -22,6 +22,11 @@ type ResponseStructMap struct {
 	TotalPages string
 }
 
+// GoogleDriveConfig holds configuration for Google Drive integration
+type GoogleDriveConfig struct {
+	Permissions *map[string]string `json:"permissions,omitempty"`
+}
+
 // Permission represents file permission settings for services like Google Drive
 type Permission struct {
 	Type  string `json:"type"`  // user, group, domain, anyone

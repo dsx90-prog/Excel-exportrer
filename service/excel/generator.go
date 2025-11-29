@@ -10,8 +10,9 @@ import (
 )
 
 type excelGenerator struct {
-	file *excelize.File
-	wg   sync.WaitGroup
+	file  *excelize.File
+	wg    sync.WaitGroup
+	mutex sync.Mutex // Mutex to protect concurrent access to the file
 }
 
 func NewExcelGenerator() *excelGenerator {
@@ -39,14 +40,23 @@ func (g *excelGenerator) GenerateFile(ctx *gin.Context, sheets []model.Sheet) ([
 }
 
 func (g *excelGenerator) createSheet(ctx *gin.Context, sheetName string, sheetData map[string]model.Cell, idx int) error {
+	// Create a new sheet with mutex protection
+	g.mutex.Lock()
 	sheet, err := NewSheet(g.file, sheetName, idx)
 	if err != nil {
+		g.mutex.Unlock()
 		return fmt.Errorf("error creating new sheet: %w", err)
 	}
+	g.mutex.Unlock()
 
 	g.wg.Add(1)
 	go func() {
 		defer g.wg.Done()
+
+		// Protect sheet operations with mutex
+		g.mutex.Lock()
+		defer g.mutex.Unlock()
+
 		sheet.writeSheetData(ctx, sheetData)
 	}()
 

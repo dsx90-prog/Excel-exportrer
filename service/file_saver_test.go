@@ -3,20 +3,12 @@ package service_test
 import (
 	"excelExporter/model"
 	service "excelExporter/service"
+	"excelExporter/service/mocks"
 	"excelExporter/validators"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
 	"testing"
 )
-
-type mockLocalSaver struct {
-	saveFunc func(fileName string, data []byte) (string, error)
-}
-
-func (m *mockLocalSaver) Save(fileName string, data []byte) (string, error) {
-	if m.saveFunc != nil {
-		return m.saveFunc(fileName, data)
-	}
-	return "", nil
-}
 
 type mockGoogleDriveSaver struct {
 	saveFunc  func(fileName string, data []byte) (string, error)
@@ -38,105 +30,80 @@ func (m *mockGoogleDriveSaver) ShareFile(fileID string, permissions []model.Perm
 }
 
 func TestFileSaver_Save_Local(t *testing.T) {
-	mockLocal := &mockLocalSaver{
-		saveFunc: func(fileName string, data []byte) (string, error) {
-			if fileName != "test.xlsx" {
-				t.Errorf("Expected file name 'test.xlsx', got '%s'", fileName)
-			}
-			return "/tmp/test.xlsx", nil
-		},
-	}
+	// Create a mock local saver
+	mockLocal := new(mocks.MockLocalSaver)
+	mockLocal.On("Save", "test.xlsx", mock.Anything).Return("local_path", nil)
 
+	// Create file saver with local save enabled
 	fs := service.NewFileSaver(service.FileSaverConfig{
 		LocalSaver:       mockLocal,
 		LocalSaveEnabled: true,
 	})
 
-	fs = fs.WithSaveOptions(model.Save{Local: true})
+	// Set save options
+	fs.WithSaveOptions(model.Save{Local: true})
 
+	// Test saving file
 	result, err := fs.Save("test.xlsx", []byte("test data"))
-	if err != nil {
-		t.Fatalf("Expected no error, got %v", err)
-	}
 
-	if path, ok := result["local"]; !ok || path != "/tmp/test.xlsx" {
-		t.Errorf("Expected local path '/tmp/test.xlsx', got %v", result)
-	}
+	// Verify results
+	assert.NoError(t, err)
+	assert.Equal(t, "local_path", result["local"])
+	mockLocal.AssertExpectations(t)
 }
 
 func TestFileSaver_Save_GoogleDrive(t *testing.T) {
-	mockGoogle := &mockGoogleDriveSaver{
-		saveFunc: func(fileName string, data []byte) (string, error) {
-			return "file123", nil
-		},
-		shareFunc: func(fileID string, permissions []model.Permission) error {
-			if fileID != "file123" {
-				t.Errorf("Expected fileID 'file123', got '%s'", fileID)
-			}
-			if len(permissions) != 1 || permissions[0].Email != "test@example.com" {
-				t.Errorf("Unexpected permissions: %v", permissions)
-			}
-			return nil
-		},
-	}
+	// Create mock savers
+	mockGoogle := new(mocks.MockGoogleSaver)
+	mockGoogle.On("Save", "test.xlsx", mock.Anything).Return("file123", nil)
+	mockGoogle.On("ShareFile", "file123", mock.Anything).Return(nil)
 
+	// Create file saver with Google Drive save enabled
 	fs := service.NewFileSaver(service.FileSaverConfig{
 		GoogleSaver:        mockGoogle,
 		GoogleDriveEnabled: true,
 	})
 
-	permissions := validators.Permissions{
-		"test@example.com": "writer",
-	}
-
-	fs = fs.WithSaveOptions(model.Save{
+	// Set save options
+	fs.WithSaveOptions(model.Save{
 		GoogleDrive: &model.GoogleDrive{
-			Permissions: &permissions,
+			Permissions: &validators.Permissions{
+				"user@example.com": "writer",
+			},
 		},
 	})
 
+	// Test saving file
 	result, err := fs.Save("test.xlsx", []byte("test data"))
-	if err != nil {
-		t.Fatalf("Expected no error, got %v", err)
-	}
 
-	if _, ok := result["googleDrive"]; !ok {
-		t.Error("Expected Google Drive URL in results")
-	}
+	// Verify results
+	assert.NoError(t, err)
+	assert.Equal(t, "https://docs.google.com/spreadsheets/d/file123/edit", result["googleDrive"])
+	mockGoogle.AssertExpectations(t)
 }
 
 func TestFileSaver_Save_ErrorHandling(t *testing.T) {
-	tests := []struct {
-		name        string
-		config      service.FileSaverConfig
-		saveOptions model.Save
-		expectError bool
-		expectedErr string
-	}{
-		{
-			name: "No savers enabled",
-			config: service.FileSaverConfig{
-				LocalSaveEnabled:   false,
-				GoogleDriveEnabled: false,
-			},
-			saveOptions: model.Save{Local: true},
-			expectError: false, // No error expected, just no saving happens
-		},
-	}
+	// Test with no save options (should default to local save)
+	fs := service.NewFileSaver(service.FileSaverConfig{
+		LocalSaveEnabled: true,
+	})
+	result, err := fs.Save("test.xlsx", []byte("test data"))
+	assert.NoError(t, err)
+	assert.NotNil(t, result)
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			fs := service.NewFileSaver(tt.config)
-			fs = fs.WithSaveOptions(tt.saveOptions)
+	// Test with local save error
+	mockLocal := new(mocks.MockLocalSaver)
+	mockLocal.On("Save", "test.xlsx", mock.Anything).Return("", assert.AnError)
 
-			_, err := fs.Save("test.xlsx", []byte("test data"))
-			if tt.expectError {
-				if err == nil || err.Error() != tt.expectedErr {
-					t.Errorf("Expected error '%s', got %v", tt.expectedErr, err)
-				}
-			} else if err != nil {
-				t.Errorf("Expected no error, got %v", err)
-			}
-		})
-	}
+	fs = service.NewFileSaver(service.FileSaverConfig{
+		LocalSaver:       mockLocal,
+		LocalSaveEnabled: true,
+	})
+
+	// Set save options to enable local save
+	fs.WithSaveOptions(model.Save{Local: true})
+
+	result, err = fs.Save("test.xlsx", []byte("test data"))
+	assert.Error(t, err)
+	assert.Nil(t, result)
 }
