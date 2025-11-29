@@ -1,6 +1,7 @@
 package excel
 
 import (
+	"bytes"
 	"excelExporter/model"
 	"fmt"
 	"github.com/gin-gonic/gin"
@@ -9,10 +10,30 @@ import (
 	"time"
 )
 
+// bufferPool - пул для переиспользования буферов
+var bufferPool = sync.Pool{
+	New: func() interface{} {
+		return new(bytes.Buffer)
+	},
+}
+
 type excelGenerator struct {
 	file  *excelize.File
 	wg    sync.WaitGroup
-	mutex sync.Mutex // Mutex to protect concurrent access to the file
+	mutex sync.Mutex // Mutex для защиты конкурентного доступа к файлу
+}
+
+// getBuffer возвращает буфер из пула или создает новый
+func getBuffer() *bytes.Buffer {
+	return bufferPool.Get().(*bytes.Buffer)
+}
+
+// putBuffer возвращает буфер в пул для повторного использования
+func putBuffer(buf *bytes.Buffer) {
+	if buf != nil {
+		buf.Reset()
+		bufferPool.Put(buf)
+	}
 }
 
 func NewExcelGenerator() *excelGenerator {
@@ -22,21 +43,52 @@ func NewExcelGenerator() *excelGenerator {
 }
 
 func (g *excelGenerator) GenerateFile(ctx *gin.Context, sheets []model.Sheet) ([]byte, string, error) {
+	// Обработка листов в горутинах с ограничением количества одновременно работающих
+	errChan := make(chan error, len(sheets))
+	semaphore := make(chan struct{}, 4) // Ограничиваем количество одновременных горутин
+
 	for i, sheetData := range sheets {
-		if err := g.createSheet(ctx, sheetData.Title, sheetData.Table, i+1); err != nil {
-			return nil, "", fmt.Errorf("error creating sheet: %w", err)
+		g.wg.Add(1)
+		semaphore <- struct{}{} // Занимаем слот
+
+		go func(idx int, data model.Sheet) {
+			defer g.wg.Done()
+			defer func() { <-semaphore }() // Освобождаем слот
+
+			if err := g.createSheet(ctx, data.Title, data.Table, idx+1); err != nil {
+				errChan <- fmt.Errorf("error creating sheet %s: %w", data.Title, err)
+				return
+			}
+			errChan <- nil
+		}(i, sheetData)
+	}
+
+	// Ждем завершения всех горутин
+	g.wg.Wait()
+	close(errChan)
+
+	// Проверяем ошибки
+	for err := range errChan {
+		if err != nil {
+			return nil, "", err
 		}
 	}
 
-	g.wg.Wait()
+	// Используем буфер из пула
+	buf := getBuffer()
+	defer putBuffer(buf)
 
-	fileName := fmt.Sprintf("report_%d.xlsx", time.Now().Unix())
-	buf, err := g.file.WriteToBuffer()
-	if err != nil {
+	// Сохраняем в буфер
+	if _, err := g.file.WriteTo(buf); err != nil {
 		return nil, "", fmt.Errorf("error writing to buffer: %w", err)
 	}
 
-	return buf.Bytes(), fileName, nil
+	// Создаем копию данных, так как буфер будет возвращен в пул
+	result := make([]byte, buf.Len())
+	copy(result, buf.Bytes())
+
+	fileName := fmt.Sprintf("report_%d.xlsx", time.Now().Unix())
+	return result, fileName, nil
 }
 
 func (g *excelGenerator) createSheet(ctx *gin.Context, sheetName string, sheetData map[string]model.Cell, idx int) error {
