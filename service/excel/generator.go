@@ -1,7 +1,6 @@
 package excel
 
 import (
-	"bytes"
 	"context"
 	"excelExporter/model"
 	"fmt"
@@ -15,167 +14,189 @@ import (
 	"time"
 )
 
-// worker представляет собой воркер для обработки задач
-type worker struct {
-	id       int
-	taskChan chan *sheetTask
-	done     chan struct{} // Канал для сигнала завершения работы воркера
+// SheetTask представляет задачу для генерации листа
+type SheetTask struct {
+	SheetData model.Sheet
+	Index     int
+	Processor TaskProcessor
+	Done      chan struct{}
+	Err       error
 }
 
-type sheetTask struct {
-	sheetData model.Sheet
-	index     int
-	errChan   chan error
+// excelGenerator реализует интерфейс Generator
+type excelGenerator struct {
+	file       ExcelFile
+	fileMutex  sync.Mutex
+	workerPool WorkerPool
+	profiler   Profiler
+	fromPool   bool
+	wg         sync.WaitGroup
+	ctx        context.Context
+	cancel     context.CancelFunc
 }
 
-// pool для переиспользования sheetTask
+// NewExcelGenerator создает новый генератор Excel
+func NewExcelGenerator(workerCount int) Generator {
+	file := &excelizeAdapter{File: excelize.NewFile()}
+	workerPool := NewWorkerPool(workerCount)
+	workerPool.Start()
+
+	ctx, cancel := context.WithCancel(context.Background())
+
+	return &excelGenerator{
+		file:       file,
+		workerPool: workerPool,
+		profiler:   &defaultProfiler{},
+		ctx:        ctx,
+		cancel:     cancel,
+	}
+}
+
+// Close освобождает ресурсы
+func (g *excelGenerator) Close() error {
+	g.cancel()
+	g.workerPool.Stop()
+	return g.file.Close()
+}
+
+// GenerateFile генерирует Excel файл из переданных листов
+func (g *excelGenerator) GenerateFile(ctx *gin.Context, sheets []model.Sheet) ([]byte, string, error) {
+	if len(sheets) == 0 {
+		return nil, "", fmt.Errorf("no sheets provided")
+	}
+
+	// Проверяем валидность названий листов
+	for _, sheet := range sheets {
+		if sheet.Title == "" {
+			return nil, "", fmt.Errorf("sheet title cannot be empty")
+		}
+	}
+
+	// Для одного листа используем последовательную обработку
+	if len(sheets) == 1 {
+		return g.generateFileSequential(ctx, sheets)
+	}
+
+	// Для нескольких листов - параллельную
+	return g.generateFileParallel(ctx, sheets)
+}
+
+// generateFileSequential последовательно генерирует файл
+func (g *excelGenerator) generateFileSequential(ctx *gin.Context, sheets []model.Sheet) ([]byte, string, error) {
+	for i, sheet := range sheets {
+		task := &SheetTask{
+			SheetData: sheet,
+			Index:     i,
+			Processor: NewSheetProcessor(g.file),
+			Done:      make(chan struct{}),
+		}
+
+		if err := task.Processor.ProcessTask(task); err != nil {
+			return nil, "", fmt.Errorf("error processing sheet %s: %w", sheet.Title, err)
+		}
+	}
+
+	return g.saveToBuffer()
+}
+
+// generateFileParallel генерирует файл параллельно
+func (g *excelGenerator) generateFileParallel(ctx *gin.Context, sheets []model.Sheet) ([]byte, string, error) {
+	errChan := make(chan error, len(sheets))
+	var wg sync.WaitGroup
+
+	// Создаем задачи для каждого листа
+	for i, sheet := range sheets {
+		// Пропускаем пустые листы
+		if len(sheet.Table) == 0 {
+			continue
+		}
+
+		task := getTask()
+		task.SheetData = sheet
+		task.Index = i
+		task.Processor = NewSheetProcessor(g.file)
+		task.Done = make(chan struct{})
+
+		// Отправляем задачу в пул воркеров
+		wg.Add(1)
+		go func(tsk *SheetTask, sheetData model.Sheet) {
+			defer wg.Done()
+
+			// Обрабатываем задачу
+			tsk.Err = tsk.Processor.ProcessTask(tsk)
+			close(tsk.Done)
+
+			// Отправляем ошибку, если есть
+			if tsk.Err != nil {
+				errChan <- fmt.Errorf("error processing sheet %s: %w", sheetData.Title, tsk.Err)
+			}
+
+			// Возвращаем задачу в пул
+			putTask(tsk)
+		}(task, sheet)
+	}
+
+	// Закрываем канал ошибок после завершения всех горутин
+	go func() {
+		wg.Wait()
+		close(errChan)
+	}()
+
+	// Проверяем ошибки
+	for err := range errChan {
+		if err != nil {
+			return nil, "", fmt.Errorf("error processing sheets: %w", err)
+		}
+	}
+
+	return g.saveToBuffer()
+}
+
+// saveToBuffer сохраняет файл в буфер
+func (g *excelGenerator) saveToBuffer() ([]byte, string, error) {
+	g.fileMutex.Lock()
+	defer g.fileMutex.Unlock()
+
+	buffer, err := g.file.WriteToBuffer()
+	if err != nil {
+		return nil, "", fmt.Errorf("failed to write to buffer: %w", err)
+	}
+
+	// Генерируем имя файла с временной меткой
+	timestamp := time.Now().Format("20060102_150405")
+	fileName := fmt.Sprintf("report_%s.xlsx", timestamp)
+
+	return buffer.Bytes(), fileName, nil
+}
+
 var taskPool = sync.Pool{
 	New: func() interface{} {
-		return &sheetTask{
-			errChan: make(chan error, 1), // Буферизованный канал для ошибок
+		return &SheetTask{
+			Done: make(chan struct{}),
 		}
 	},
 }
 
 // getTask возвращает задачу из пула или создает новую
-func getTask() *sheetTask {
-	task := taskPool.Get().(*sheetTask)
+func getTask() *SheetTask {
+	task := taskPool.Get().(*SheetTask)
 	// Сбрасываем состояние
-	task.sheetData = model.Sheet{}
-	task.index = 0
+	task.SheetData = model.Sheet{}
+	task.Index = 0
+	task.Err = nil
+	task.Processor = nil
 	return task
 }
 
 // putTask возвращает задачу в пул
-func putTask(task *sheetTask) {
+func putTask(task *SheetTask) {
 	// Очищаем данные задачи
-	task.sheetData = model.Sheet{}
-	task.index = 0
-	// Не закрываем канал, просто возвращаем в пул
+	task.SheetData = model.Sheet{}
+	task.Index = 0
+	task.Err = nil
+	task.Processor = nil
+	// Возвращаем в пул
 	taskPool.Put(task)
-}
-
-type excelGenerator struct {
-	file      *excelize.File
-	optimized *OptimizedGenerator
-	fileMutex sync.Mutex
-
-	taskChan chan *sheetTask
-	workers  []*worker
-	wg       sync.WaitGroup
-	ctx      context.Context
-	cancel   context.CancelFunc
-	fromPool bool // Flag indicating if the file was taken from the pool
-}
-
-// getBuffer возвращает буфер из пула или создает новый
-func getBuffer() *bytes.Buffer {
-	return BufferPool.Get()
-}
-
-// putBuffer возвращает буфер в пул для повторного использования
-func putBuffer(buf *bytes.Buffer) {
-	BufferPool.Put(buf)
-}
-
-// NewExcelGenerator creates a new Excel generator with a worker pool
-func NewExcelGenerator(workerCount int) *excelGenerator {
-	// Create optimized generator
-	optimized := NewOptimizedGenerator()
-	ctx, cancel := context.WithCancel(context.Background())
-
-	// Optimize worker count
-	if workerCount <= 0 {
-		workerCount = runtime.NumCPU()
-	}
-
-	g := &excelGenerator{
-		file:      optimized.file,
-		optimized: optimized,
-		taskChan:  make(chan *sheetTask, workerCount*2),
-		workers:   make([]*worker, 0, workerCount),
-		ctx:       ctx,
-		cancel:    cancel,
-	}
-
-	// Запускаем пул воркеров
-	for i := 0; i < workerCount; i++ {
-		w := &worker{
-			id:       i + 1,
-			taskChan: g.taskChan,
-			done:     make(chan struct{}),
-		}
-		g.workers = append(g.workers, w)
-		go w.processTasks(g)
-	}
-
-	return g
-}
-
-// Close releases resources
-func (g *excelGenerator) Close() error {
-	// Cancel context to stop all workers
-	g.cancel()
-
-	// Wait for all workers to finish
-	for _, w := range g.workers {
-		<-w.done
-	}
-
-	// Close task channel
-	close(g.taskChan)
-
-	// Close the optimized generator
-	return g.optimized.Close()
-}
-
-// processTasks обрабатывает задачи из очереди
-func (w *worker) processTasks(g *excelGenerator) {
-	defer close(w.done) // Сигнализируем о завершении работы
-
-	// Добавляем воркер в группу ожидания
-	g.wg.Add(1)
-	defer g.wg.Done()
-
-	// Используем тикер для периодического освобождения ресурсов
-	ticker := time.NewTicker(100 * time.Millisecond)
-	defer ticker.Stop()
-
-	for {
-		select {
-		case task, ok := <-w.taskChan:
-			if !ok {
-				// Канал закрыт, завершаем работу
-				return
-			}
-
-			// Обрабатываем задачу
-			err := g.createSheet(nil, task.sheetData.Title, task.sheetData.Table, task.index+1)
-
-			// Отправляем результат в неблокирующем режиме
-			select {
-			case task.errChan <- err:
-				// Результат успешно отправлен
-			default:
-				// Получатель больше не ожидает результат
-				if err != nil {
-					log.Printf("Worker %d: предупреждение - не удалось отправить ошибку для листа %s: %v",
-						w.id, task.sheetData.Title, err)
-				}
-			}
-
-			// Возвращаем задачу в пул
-			putTask(task)
-
-		case <-ticker.C:
-			// Периодически освобождаем ресурсы
-			runtime.Gosched()
-
-		case <-g.ctx.Done():
-			// Контекст отменен, завершаем работу
-			return
-		}
-	}
 }
 
 // StartProfile запускает профилирование CPU и памяти
@@ -216,133 +237,6 @@ func (g *excelGenerator) StartProfile(cpuProfile, memProfile string) (func(), er
 	return func() {}, nil
 }
 
-func (g *excelGenerator) GenerateFile(ctx *gin.Context, sheets []model.Sheet) ([]byte, string, error) {
-	// Для маленьких файлов не используем пул воркеров
-	if len(sheets) <= 2 {
-		return g.generateFileSequential(ctx, sheets)
-	}
-
-	// Для больших файлов используем пул воркеров
-	return g.generateFileParallel(ctx, sheets)
-}
-
-// generateFileSequential последовательно генерирует файл (для маленьких файлов)
-func (g *excelGenerator) generateFileSequential(ctx *gin.Context, sheets []model.Sheet) ([]byte, string, error) {
-	for i, sheetData := range sheets {
-		if err := g.createSheet(ctx, sheetData.Title, sheetData.Table, i+1); err != nil {
-			return nil, "", fmt.Errorf("error creating sheet: %w", err)
-		}
-	}
-
-	return g.saveToBuffer()
-}
-
-// generateFileParallel параллельно генерирует файл с использованием пула воркеров
-func (g *excelGenerator) generateFileParallel(ctx *gin.Context, sheets []model.Sheet) ([]byte, string, error) {
-	// Используем WaitGroup для ожидания завершения всех задач
-	var wg sync.WaitGroup
-	// Канал для сбора ошибок
-	errChan := make(chan error, len(sheets))
-	// Канал для сигнала завершения
-	done := make(chan struct{})
-
-	// Отправляем задачи воркерам
-	for i, sheet := range sheets {
-		// Пропускаем пустые листы
-		if len(sheet.Table) == 0 {
-			continue
-		}
-
-		// Создаем копию данных листа для горутины
-		sheetCopy := sheet
-		i := i
-
-		wg.Add(1)
-		go func(idx int, s model.Sheet) {
-			defer wg.Done()
-
-			task := getTask()
-			task.sheetData = s
-			task.index = idx
-
-			select {
-			case g.taskChan <- task:
-				// Задача отправлена воркеру
-				select {
-				case err := <-task.errChan:
-					if err != nil {
-						errChan <- fmt.Errorf("ошибка при обработке листа %s: %w", s.Title, err)
-					}
-				case <-g.ctx.Done():
-					errChan <- g.ctx.Err()
-				}
-			case <-g.ctx.Done():
-				errChan <- g.ctx.Err()
-			}
-		}(i, sheetCopy)
-
-		// Проверяем отмену контекста после каждой итерации
-		select {
-		case <-g.ctx.Done():
-			// Отменяем выполнение, если контекст отменен
-			return nil, "", g.ctx.Err()
-		default:
-			// Продолжаем отправку задач
-		}
-	}
-
-	// Запускаем горутину для ожидания завершения всех задач
-	go func() {
-		wg.Wait()
-		close(done)
-	}()
-
-	// Собираем ошибки
-	var errors []error
-	for {
-		select {
-		case err, ok := <-errChan:
-			if !ok {
-				errChan = nil
-				continue
-			}
-			if err != nil {
-				errors = append(errors, err)
-			}
-		case <-done:
-			// Все горутины завершили работу
-			if len(errors) > 0 {
-				return nil, "", fmt.Errorf("обнаружены ошибки: %v", errors)
-			}
-			return g.saveToBuffer()
-		case <-g.ctx.Done():
-			return nil, "", g.ctx.Err()
-		}
-	}
-}
-
-// saveToBuffer сохраняет файл в буфер и возвращает его содержимое
-func (g *excelGenerator) saveToBuffer() ([]byte, string, error) {
-	g.fileMutex.Lock()
-	defer g.fileMutex.Unlock()
-
-	// Получаем буфер из пула
-	buf := getBuffer()
-	defer putBuffer(buf)
-
-	// Записываем файл напрямую в буфер
-	if err := g.file.Write(buf); err != nil {
-		return nil, "", fmt.Errorf("error writing to buffer: %w", err)
-	}
-
-	// Создаем копию данных, так как буфер будет возвращен в пул
-	result := make([]byte, buf.Len())
-	copy(result, buf.Bytes())
-
-	fileName := fmt.Sprintf("report_%d.xlsx", time.Now().Unix())
-	return result, fileName, nil
-}
-
 // createSheet создает новый лист в книге Excel
 func (g *excelGenerator) createSheet(ctx *gin.Context, sheetName string, sheetData map[string]model.Cell, idx int) error {
 	g.fileMutex.Lock()
@@ -367,22 +261,45 @@ func (g *excelGenerator) createSheet(ctx *gin.Context, sheetName string, sheetDa
 	// Создаем новый лист
 	g.file.NewSheet(sheetName)
 
-	// Получаем индекс нового листа
+	// Получаем индекс листа
 	sheetIndex, err := g.file.GetSheetIndex(sheetName)
 	if err != nil {
-		return fmt.Errorf("error getting sheet index: %w", err)
+		return fmt.Errorf("failed to get sheet index: %w", err)
 	}
 
 	// Устанавливаем активный лист
 	g.file.SetActiveSheet(sheetIndex)
 
-	// Создаем объект листа и записываем данные
-	s, err := NewSheet(g.file, sheetName, sheetIndex)
-	if err != nil {
-		return fmt.Errorf("error creating new sheet: %w", err)
+	// Создаем процессор для листа
+	processor := &sheetProcessor{
+		file: g.file,
 	}
 
-	s.writeSheetData(ctx, sheetData)
+	// Заполняем данные ячеек
+	for coord, cell := range sheetData {
+		if cell.Value != nil {
+			if err := g.file.SetCellValue(sheetName, coord, *cell.Value); err != nil {
+				return fmt.Errorf("failed to set cell %s: %w", coord, err)
+			}
+
+			// Применяем стили, если они есть
+			if cell.ValueStyle != nil {
+				if err := processor.applyStyles(sheetName, model.Sheet{Table: map[string]model.Cell{coord: cell}}); err != nil {
+					return fmt.Errorf("failed to apply styles to cell %s: %w", coord, err)
+				}
+			}
+		}
+
+		// Обработка объединенных ячеек
+		if cell.MergeColumn != nil {
+			col, row, _ := excelize.CellNameToCoordinates(coord)
+			mergeTo := col + *cell.MergeColumn - 1
+			mergeCoord, _ := excelize.CoordinatesToCellName(mergeTo, row)
+			if err := g.file.MergeCell(sheetName, coord, mergeCoord); err != nil {
+				return fmt.Errorf("failed to merge cells %s:%s: %w", coord, mergeCoord, err)
+			}
+		}
+	}
 
 	return nil
 }

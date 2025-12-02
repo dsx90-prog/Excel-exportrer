@@ -23,7 +23,7 @@ type Cell struct {
 	FieldMap    []Field    `json:"fieldMap,omitempty" binding:"dive"`
 }
 
-// Field Поля полей организованой таблицы
+// Field Поля полей организованной таблицы
 type Field struct {
 	Attribute  *string `json:"attribute,omitempty"`
 	Title      string  `json:"title"`

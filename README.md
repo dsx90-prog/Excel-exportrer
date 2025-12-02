@@ -1,93 +1,229 @@
-# ExcelExporter
+# Excel Exporter
 
+A high-performance Excel file generator and exporter built with Go, designed to handle large datasets efficiently with support for concurrent processing.
 
+> **Note:** For Russian documentation, see [README_RU.md](README_RU.md)
 
-## Getting started
+## Key Features
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+- 🌐 **API-First Design**: Built specifically for fetching and processing data from REST APIs
+- 🔄 **Automatic Pagination**: Handles API pagination automatically to fetch all available data
+- 🔐 **Authentication Support**: Works with various authentication methods (Bearer tokens, OAuth, etc.)
+- 🚀 **High Performance**: Concurrent processing for handling large datasets efficiently
+- 📊 **Data Transformation**: Map complex API responses to clean Excel formats
+- 🔄 **API Integration**: Fetch data from external APIs with authentication and pagination support
+- 🎨 **Custom Styling**: Full control over cell styles, fonts, colors, and borders
+- 🔗 **Nested Data Support**: Access nested object properties using dot notation (e.g., `merchant.title`)
+- 📑 **Multiple Sheets**: Create Excel files with multiple sheets in a single request
+- 💾 **Multiple Storage Options**: Save files locally or to Google Drive
+- 🛠 **Easy Integration**: Simple REST API for easy integration with other services
+- 🧪 **Well-Tested**: Comprehensive test coverage for reliable operation
+- 📦 **Modular Design**: Clean architecture with separate layers for handlers, services, and repositories
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+## Getting Started with API Data Export
 
-## Add your files
+### Prerequisites for API Integration
 
-- [ ] [Create](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#create-a-file) or [upload](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#upload-a-file) files
-- [ ] [Add files using the command line](https://docs.gitlab.com/ee/gitlab-basics/add-file.html#add-a-file-using-the-command-line) or push an existing Git repository with the following command:
+1. **API Access**
+   - Valid API endpoint URL
+   - Authentication method (Bearer token, OAuth, etc.)
+   - Required headers or parameters
+
+2. **Response Structure**
+   - Understand the JSON structure of your API responses
+   - Identify pagination parameters if applicable
+   - Note any nested data structures that need flattening
+
+3. **Data Mapping**
+   - Map API fields to Excel columns
+   - Define data types and formatting
+   - Set up any required data transformations
+
+## Quick Start Guide
+
+### Prerequisites
+
+- Go 1.24 or higher
+- Google Cloud Platform account (for Google Drive integration, optional)
+
+### Installation
+
+1. Clone the repository:
+   ```bash
+   git clone https://github.com/yourusername/excelExporter.git
+   cd excelExporter
+   ```
+
+2. Install dependencies:
+   ```bash
+   go mod download
+   ```
+
+3. Configure environment variables (create a `.env` file):
+   ```
+   GOOGLE_CREDENTIALS=path/to/your/credentials.json
+   PORT=8090
+   ```
+
+### Running the Application
+
+```bash
+go run main.go
+```
+
+The server will start on `http://localhost:8090` by default.
+
+## API Endpoints
+
+### Generate Excel File with API Data
+
+Example request to generate an Excel file with data loaded from an external API:
+
+```http
+POST /generate-excel
+Content-Type: application/json
+
+{
+  "structure": [
+    {
+      "name": "Products",
+      "table": {
+        "A1": {
+          "apiConfig": {
+            "method": "POST",
+            "url": "https://api.your-service.com/products",
+            "token": "your-access-token",
+            "responseStructMap": {
+              "data": "items",
+              "page": "currentPage",
+              "totalPages": "totalPages"
+            }
+          },
+          "fieldMap": [
+            {
+              "attribute": "id",
+              "title": "ID",
+              "titleStyle": {
+                "font": {"bold": true, "color": "FFFFFF"},
+                "bgColor": "2C3E50"
+              }
+            },
+            {
+              "attribute": "name",
+              "title": "Product Name",
+              "valueStyle": {
+                "font": {"bold": true, "color": "2980B9"}
+              }
+            },
+            {
+              "attribute": "price",
+              "title": "Price",
+              "valueStyle": {
+                "numFmt": "$#,##0.00"
+              }
+            },
+            {
+              "attribute": "stock.quantity",
+              "title": "In Stock",
+              "valueStyle": {
+                "conditionalFormatting": {
+                  "type": "cellIs",
+                  "criteria": "lessThan",
+                  "value": 10,
+                  "style": {"bgColor": "F5B041", "font": {"color": "FFFFFF"}}
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "save": {
+    "local": true,
+    "googleDrive": {
+      "folderId": "your-folder-id"
+    }
+  }
+}
+```
+
+### Request Parameters:
+
+1. **apiConfig**: API access configuration
+   - `method`: HTTP method (GET, POST, etc.)
+   - `url`: API endpoint URL
+   - `token`: Authorization token
+   - `responseStructMap`: Mapping of API response fields
+
+2. **fieldMap**: Field mapping configuration
+   - `attribute`: Path to the field in API response (supports dot notation for nested objects)
+   - `title`: Column header in Excel
+   - `valueStyle`: Styling for cell values
+   - `titleStyle`: Styling for column headers
+
+3. **save**: Save options
+   - `local`: Save locally
+   - `googleDrive`: Google Drive settings
+
+### API Response:
+
+```json
+{
+  "success": true,
+  "filePath": "/path/to/generated/file.xlsx",
+  "googleDriveUrl": "https://drive.google.com/..."
+}
+```
+
+### Health Check
+
+```http
+GET /health
+```
+
+## Configuration
+
+The application can be configured using environment variables:
+
+| Variable | Description | Default |
+|----------|-------------|---------|
+| `PORT` | Port to run the server on | `8090` |
+| `GOOGLE_CREDENTIALS` | Path to Google Cloud credentials file | - |
+
+## Architecture
 
 ```
-cd existing_repo
-git remote add origin https://gitlab.webbankir.team/prodavay/abflow/excelExporter.git
-git branch -M master
-git push -uf origin master
+.
+├── handler/         # HTTP request handlers
+├── model/           # Data models and DTOs
+├── pkg/             # External service integrations
+│   ├── google/      # Google Drive integration
+│   ├── local/       # Local file system storage
+│   └── yandex/      # Yandex.Disk integration (planned)
+├── service/         # Business logic
+│   ├── api/         # API client implementations
+│   └── excel/       # Excel generation logic
+└── validators/      # Custom validators
 ```
 
-## Integrate with your tools
+## Performance
 
-- [ ] [Set up project integrations](https://gitlab.webbankir.team/prodavay/abflow/excelExporter/-/settings/integrations)
-
-## Collaborate with your team
-
-- [ ] [Invite team members and collaborators](https://docs.gitlab.com/ee/user/project/members/)
-- [ ] [Create a new merge request](https://docs.gitlab.com/ee/user/project/merge_requests/creating_merge_requests.html)
-- [ ] [Automatically close issues from merge requests](https://docs.gitlab.com/ee/user/project/issues/managing_issues.html#closing-issues-automatically)
-- [ ] [Enable merge request approvals](https://docs.gitlab.com/ee/user/project/merge_requests/approvals/)
-- [ ] [Set auto-merge](https://docs.gitlab.com/ee/user/project/merge_requests/merge_when_pipeline_succeeds.html)
-
-## Test and Deploy
-
-Use the built-in continuous integration in GitLab.
-
-- [ ] [Get started with GitLab CI/CD](https://docs.gitlab.com/ee/ci/quick_start/index.html)
-- [ ] [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/ee/user/application_security/sast/)
-- [ ] [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/ee/topics/autodevops/requirements.html)
-- [ ] [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/ee/user/clusters/agent/)
-- [ ] [Set up protected environments](https://docs.gitlab.com/ee/ci/environments/protected_environments.html)
-
-***
-
-# Editing this README
-
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
-
-## Suggestions for a good README
-
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
-
-## Name
-Choose a self-explaining name for your project.
-
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
-
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
-
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
-
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
-
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
-
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
-
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+The application is optimized for performance with:
+- Concurrent sheet processing
+- Memory-efficient streaming for large files
+- Configurable worker pool for parallel processing
+- Batch API requests with automatic pagination handling
+- Efficient memory management for large datasets
 
 ## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
-
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
-
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+1. Fork the repository
+2. Create a new feature branch
+3. Commit your changes
+4. Push to the branch
+5. Create a new Pull Request
 
 ## License
-For open source projects, say how it is licensed.
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.

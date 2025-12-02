@@ -11,26 +11,30 @@ import (
 	"testing"
 
 	"github.com/gin-gonic/gin"
+	"github.com/stretchr/testify/mock"
 )
 
 // mockFileSaver is a mock implementation of the FileSaver interface for testing
-type mockFileSaver struct{}
+type mockFileSaver struct {
+	mock.Mock
+}
 
 func (m *mockFileSaver) Save(fileName string, fileBytes []byte) (map[string]string, error) {
-	return map[string]string{"local": "/tmp/" + fileName}, nil
+	args := m.Called(fileName, fileBytes)
+	return args.Get(0).(map[string]string), args.Error(1)
 }
 
 // mockAPIClient is a mock implementation of the APIClient interface for testing
-type mockAPIClient struct{}
+type mockAPIClient struct {
+	mock.Mock
+}
 
 func (m *mockAPIClient) FetchData(callback func(data []map[string]interface{})) error {
-	// Simulate API response
-	data := []map[string]interface{}{
-		{"id": 1, "name": "Test 1"},
-		{"id": 2, "name": "Test 2"},
+	args := m.Called(callback)
+	if args.Get(0) != nil {
+		callback(args.Get(0).([]map[string]interface{}))
 	}
-	callback(data)
-	return nil
+	return args.Error(1)
 }
 
 // testResponseWriter is a wrapper around httptest.ResponseRecorder that implements gin.ResponseWriter
@@ -99,7 +103,7 @@ func BenchmarkExcelHandler_GenerateExcel_Small(b *testing.B) {
 	mockAPIClient := &mockAPIClient{}
 
 	// Create a new Excel handler with mocks
-	generator := excel.NewExcelGenerator()
+	generator := excel.NewExcelGenerator(4)
 	excelService := service.NewExcelService(generator, mockSaver, mockAPIClient)
 	handler := &ExcelHandler{
 		ExcelService: excelService,
@@ -141,7 +145,7 @@ func BenchmarkExcelHandler_GenerateExcel_WithAPIData(b *testing.B) {
 	mockAPIClient := &mockAPIClient{}
 
 	// Create a new Excel handler with mocks
-	generator := excel.NewExcelGenerator()
+	generator := excel.NewExcelGenerator(4)
 	excelService := service.NewExcelService(generator, mockSaver, mockAPIClient)
 	handler := &ExcelHandler{
 		ExcelService: excelService,

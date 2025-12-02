@@ -9,9 +9,12 @@ import (
 
 // APIClientConfig holds configuration for the API client
 type APIClientConfig struct {
-	URL    string
-	Token  string
-	Method string
+	URL               string
+	Token             string
+	Method            string
+	Headers           map[string]string
+	Body              interface{}
+	ResponseStructMap map[string]string
 }
 
 // APIClient handles communication with the API
